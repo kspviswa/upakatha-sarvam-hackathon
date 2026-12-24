@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upakatha cast preview</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/800.css">
+<link rel="stylesheet" href="./preview.css">
+<main>
+  <header><h1>Upakatha</h1><p>Pick another guru while one is talking.</p></header>
+  <section class="stage" aria-live="polite">
+    <div class="teacher"></div>
+    <div class="seeker"></div>
+    <div class="say"></div>
+  </section>
+  <ul class="gurus"></ul>
+  <section class="tools">
+    <h2>Pose sheet</h2>
+    <select id="who" aria-label="Character"></select>
+    <button id="replay">Replay the scene</button>
+  </section>
+  <div class="sheet"></div>
+</main>
+<script type="module" src="./preview.js"></script>
+</html>

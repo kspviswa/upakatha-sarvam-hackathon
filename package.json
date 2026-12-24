@@ -1,0 +1,17 @@
+{
+  "name": "upakatha",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ask a tech question. Five gurus from the Mahabharata answer it from five angles.",
+  "type": "module",
+  "license": "CC-BY-NC-4.0",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch server/index.mjs",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --env-file-if-exists=.env scripts/check.mjs",
+    "voices": "node --env-file-if-exists=.env scripts/voices.mjs",
+    "bundle": "node scripts/bundle.mjs"
+  }
+}

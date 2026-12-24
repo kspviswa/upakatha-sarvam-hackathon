@@ -1,0 +1,45 @@
+@property --wall { syntax: '<color>'; inherits: true; initial-value: #3F8F5B; }
+:root { --ink: #2B1A10; --cloth: #FBF0DA; --brick: #B5382A; --gold: #F2B01E;
+  --face: 'Baloo 2', 'Baloo Thambi 2', 'Baloo Tamma 2', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cloth); color: var(--ink); font: 500 17px/1.45 var(--face); }
+main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 48px; }
+header { display: flex; align-items: baseline; gap: 14px; margin: 0 4px 12px; }
+h1 { font-size: 34px; line-height: 1; margin: 0; font-weight: 800; letter-spacing: -.01em; }
+header p { margin: 0; }
+.stage { position: relative; aspect-ratio: 1000 / 620; border: 4px solid var(--ink); border-radius: 22px 18px 24px 17px; overflow: hidden;
+  --wall: #3F8F5B; transition: --wall .5s; }
+.hall { position: absolute; inset: 0; width: 100%; height: 100%; }
+.teacher, .seeker { position: absolute; bottom: 4.5%; }
+.teacher { left: 9%; width: 35%; }
+.seeker { right: 9%; width: 27%; }
+.seeker svg { transform: scaleX(-1); }
+.say { position: absolute; left: 42%; right: 31%; top: 24%; background: #FFFDF6; border: 4px solid var(--ink); border-radius: 20px 24px 18px 22px;
+  padding: 12px 16px; font-size: clamp(14px, 2vw, 20px); line-height: 1.32; font-weight: 600; min-height: 84px; }
+.say b { display: block; font-size: .78em; font-weight: 800; color: var(--brick); }
+.say::after { content: ''; position: absolute; bottom: 22px; width: 18px; height: 18px; background: #FFFDF6; border: solid var(--ink); border-width: 0 0 4px 4px; transform: rotate(45deg); left: -12px; }
+.say.right::after { left: auto; right: -12px; transform: rotate(225deg); }
+.gurus { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.gurus button { width: 100%; font: inherit; color: inherit; cursor: pointer; text-align: center; border: 3px solid var(--ink); border-radius: 18px 15px 19px 14px;
+  background: #FFFDF6; padding: 0 6px 8px; overflow: hidden; }
+.gurus .pic { display: block; margin: 0 -6px 6px; height: 104px; background: var(--c); border-bottom: 3px solid var(--ink); overflow: hidden; }
+.gurus svg { width: 100%; height: 100%; display: block; }
+.gurus strong { display: block; font-weight: 800; line-height: 1.15; }
+.gurus span:last-child { font-size: 14px; line-height: 1.2; display: block; }
+.gurus button[aria-pressed=true] { background: var(--ink); color: #FFFDF6; }
+button:focus-visible, select:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
+.tools { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tools h2 { font-size: 20px; margin: 0; width: 100%; font-weight: 800; }
+.tools button, .tools select { font: 600 16px/1 var(--face); color: var(--ink); background: #FFFDF6; border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px 8px; cursor: pointer; }
+.sheet { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 14px; }
+.sheet figure { margin: 0; text-align: center; font-size: 14px; }
+@media (max-width: 720px) {
+  .stage { aspect-ratio: 4 / 5; }
+  .teacher { width: 56%; left: 2%; bottom: 6%; } .seeker { width: 38%; right: 2%; bottom: 6%; }
+  .say { left: 6%; right: 6%; top: 17%; min-height: 0; }
+  .say::after { bottom: -13px; left: 22%; transform: rotate(-45deg); }
+  .say.right::after { right: 20%; left: auto; transform: rotate(-45deg); }
+  .gurus { grid-template-columns: repeat(5, 118px); overflow-x: auto; margin-inline: -16px; padding: 4px 16px 10px; scroll-snap-type: x proximity; }
+  .gurus li { scroll-snap-align: center; } .gurus button { font-size: 16px; } .gurus .pic { height: 84px; }
+  .sheet { grid-template-columns: repeat(3, 1fr); }
+}
