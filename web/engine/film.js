@@ -7,8 +7,11 @@ import { Reel } from './stage.js';
 import { FLOOR, WORLD, parallax } from './camera.js';
 import { hall } from './hall.js';
 import { garden } from './places/garden.js';
+import { kitchen } from './places/kitchen.js';
+import { camp } from './places/camp.js';
+import { river } from './places/river.js';
 
-const PLACES = { hall, garden };
+export const PLACES = { hall, garden, kitchen, camp, river };
 const BOX = 290; // drawn width of a character at size 1
 const STEP = 0.07; // seconds between mouth shapes
 
@@ -53,11 +56,14 @@ const make = (cls, parent, html = '') => {
 
 export class Film {
   // looks: how characters are drawn. sound(beat) resolves to an ArrayBuffer, or null for silence.
-  constructor(el, { script, looks, sound }) {
+  // band(): optional, returns something that can play the small touches of music (score.js).
+  constructor(el, { script, looks, sound, band }) {
     this.el = el;
     [this.head, ...this.beats] = script;
     this.looks = looks;
     this.sound = sound;
+    this.band = band;
+    this.touches = []; // music: [{ t, play, len }]
     this.state = 'loading';
     this.time = 0;
     this.playing = [];
@@ -87,10 +93,14 @@ export class Film {
   async load() {
     const clips = this.beats.map((b) => (b.text ? this.clip(b) : null)), lastLine = this.beats.findLast((b) => b.text);
     for (const [i, beat] of this.beats.entries()) {
-      const c = await clips[i];
+      const c = await clips[i], from = this.reel.t;
       this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
+      if (beat.do === 'enter') this.touches.push({ t: from, play: 'enter' });
+      if (beat.do === 'react' && ['angry', 'fear', 'sad', 'warning'].includes(beat.mood)) this.touches.push({ t: from + 0.2, play: 'gasp' });
+      if (beat.shot === 'idea') this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
     }
     this.reel.finish();
+    this.touches.push({ t: this.reel.end - 0.9, play: 'finale' });
     this.set('ready');
   }
 
@@ -120,17 +130,19 @@ export class Film {
       s.start(this.zero + cue.t0);
       this.playing.push(s);
     }
+    this.music = this.band?.();
+    if (this.music) for (const m of this.touches) if (m.t >= this.time) this.music[m.play](this.zero + m.t, m.len);
     this.set('playing');
     const tick = () => {
       if (this.state !== 'playing') return;
       this.time = Math.max(this.time, c.currentTime - this.zero);
       this.render(this.time);
-      if (this.time >= this.reel.length) { this.hush(); this.set('ended'); } else requestAnimationFrame(tick);
+      if (this.time >= this.reel.length) { this.playing = []; this.set('ended'); } else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   }
 
-  hush() { this.playing.forEach((s) => { try { s.stop(); } catch { /* already over */ } }); this.playing = []; }
+  hush() { this.playing.forEach((s) => { try { s.stop(); } catch { /* already over */ } }); this.playing = []; this.music?.stop(0.12); }
 
   pause() {
     if (this.state !== 'playing') return;

@@ -66,7 +66,7 @@ export function repair([head = {}, ...raw], known) {
 
   // One slow move in: on the line that says what the technology is.
   const says = out.filter((b) => b.do === 'say');
-  const light = says.find((b) => b.step === 'why') || says.findLast((b) => b.shot === 'idea');
+  const light = says.find((b) => b.step === 'name') || says.findLast((b) => b.shot === 'idea');
   for (const b of says) if (b.shot === 'idea' && b !== light) b.shot = 'two';
   if (light) light.shot = 'idea';
   return [{ ...head, open, cast: [...new Set([...open, ...out.map((b) => b.who).filter(Boolean)])] }, ...out];

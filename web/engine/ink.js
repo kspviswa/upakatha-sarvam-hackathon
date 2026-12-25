@@ -99,6 +99,8 @@ export function toPath(p, closed = true) {
   return d + `L${f(p[n - 1][0])} ${f(p[n - 1][1])}`;
 }
 
+let pens = 0; // clip shapes need a name of their own on the page, even when the same thing is drawn twice
+
 export class Pen {
   constructor(seed = 1, { wobble = 0.9, line = 5 } = {}) {
     this.r = rng(seed);
@@ -106,7 +108,7 @@ export class Pen {
     this.line = line;
     this.out = [];
     this.ids = 0;
-    this.uid = 'u' + (seed >>> 0).toString(36);
+    this.uid = `u${(seed >>> 0).toString(36)}_${pens++}`;
   }
 
   // Slow sideways drift along the outline, like an unsteady wrist.

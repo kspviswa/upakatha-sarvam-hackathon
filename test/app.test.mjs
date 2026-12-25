@@ -27,18 +27,21 @@ await new Promise((r) => server.listen(0, r));
 const post = (p, body, key = 'visitor') => fetch(`http://localhost:${server.address().port}/api/${p}`, { method: 'POST', headers: key ? { 'x-sarvam-key': key } : {}, body: JSON.stringify(body) });
 test.after(() => { fake.close(); server.close(); });
 
+// the same picture, whatever its clip shapes are called on the page
+const same = (svg) => svg.replace(/u\w+_\d+/g, 'u');
+
 test('every character draws every pose, the same way each time', () => {
   for (const look of Object.values(cast.looks)) for (const pose of Object.keys(POSES)) {
     const svg = draw(look, pose);
     assert.ok(!/NaN|undefined/.test(svg), `${look.id}/${pose}`);
     for (const c of ['m m0', 'm m3', 'eyes-shut']) assert.ok(svg.includes(c), `${look.id}/${pose} lacks ${c}`);
-    assert.equal(svg, draw(look, pose));
+    assert.equal(same(svg), same(draw(look, pose)));
   }
 });
 test('every character can turn both ways, and front is the default', () => {
   for (const look of Object.values(cast.looks)) for (const pose of Object.keys(POSES)) {
     const [left, front, right] = [-1, 0, 1].map((turn) => draw(look, pose, { turn }));
-    assert.equal(front, draw(look, pose));
+    assert.equal(same(front), same(draw(look, pose)));
     assert.equal(new Set([left, front, right]).size, 3, `${look.id}/${pose}`);
     for (const svg of [left, right]) {
       assert.ok(!/NaN|undefined/.test(svg), `${look.id}/${pose}`);
@@ -66,7 +69,7 @@ const SCRIPT = repair([{ title: 'T', place: 'garden', open: ['subhadra'] },
   { do: 'narrate', text: 'Once.' }, { do: 'enter', who: 'drona', mood: 'happy' },
   say('subhadra', 'drona'), say('drona', 'subhadra', { shot: 'close', mood: 'sad' }), { do: 'react', who: 'subhadra', mood: 'angry' },
   say('subhadra', 'drona', { mood: 'angry' }), { do: 'enter', who: 'abhimanyu', mood: 'fear' },
-  say('abhimanyu', 'subhadra', { shot: 'wide' }), say('subhadra', 'abhimanyu', { shot: 'close' }), say('drona', 'abhimanyu', { step: 'why' }),
+  say('abhimanyu', 'subhadra', { shot: 'wide' }), say('subhadra', 'abhimanyu', { shot: 'close' }), say('drona', 'abhimanyu', { step: 'name' }),
   { do: 'exit', who: 'subhadra', mood: 'sad' }, say('abhimanyu', 'drona', { shot: 'close' }), say('drona', 'abhimanyu')], NAMES);
 
 test('in the film, people face each other and never the viewer', () => {
@@ -126,7 +129,7 @@ test('a badly written screenplay is put right before it is filmed', () => {
   const [head, ...beats] = repair([{ open: ['Krishna', 'Nobody', 'drona'] },
     { do: 'say', who: 'Subhadra', to: 'abhimanyu', mood: 'hurry', shot: 'odd', text: 'a' }, // neither is here yet
     { do: 'enter', who: 'abhimanyu', mood: 'happy' }, { do: 'narrate', text: 'late' }, { do: 'say', who: 'guard', text: 'b' },
-    { do: 'enter', who: 'subhadra' }, { do: 'exit', who: 'drona' }, say('drona', 'krishna', { shot: 'idea' }), say('krishna', 'drona', { step: 'why' })], NAMES);
+    { do: 'enter', who: 'subhadra' }, { do: 'exit', who: 'drona' }, say('drona', 'krishna', { shot: 'idea' }), say('krishna', 'drona', { step: 'name' })], NAMES);
   assert.deepEqual(head.open, ['krishna', 'drona']);
   assert.deepEqual(beats.map((b) => `${b.do} ${b.who}`), ['enter subhadra', 'enter abhimanyu', 'say subhadra', 'say drona', 'say krishna']);
   assert.deepEqual(beats.filter((b) => b.do === 'say').map((b) => `${b.mood} ${b.shot}`), ['neutral two', 'neutral two', 'neutral idea']);
