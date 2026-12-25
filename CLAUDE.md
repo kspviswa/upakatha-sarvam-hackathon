@@ -162,8 +162,9 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 
 ## Verified, and not
 
-- Verified: front-view drawing, preview page, server and stream parsing, against a mock of the API.
-- **Not verified:** any real Sarvam call, and every voice in `cast.js`. The voices were picked by name, unheard.
+- Verified: front-view drawing, preview page, server and stream parsing. `npm run check` passes against the real
+  Sarvam API, and the voices in `cast.js` were chosen by ear in English.
+- **Not verified:** the voices in Hindi, Tamil and Kannada.
 
 ## Build order
 
