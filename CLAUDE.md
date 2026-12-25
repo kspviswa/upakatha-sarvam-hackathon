@@ -11,7 +11,7 @@ moves with them. At any point the user can pause and ask a question.
 
 Two layers, and they never mix:
 
-1. **The film.** Planned, then written once by 105B, then **locked**. Every topic gets its own story, and the story
+1. **The film.** Written once by 105B in three passes (story, screenplay, dialogue), then **locked**. Every topic gets its own story, and the story
    directs the camera. Nothing the user asks changes a line of it.
 2. **The pop-up.** Pausing freezes and dims the scene. One of five gurus pops up in front, facing the user, and
    answers live. Resuming closes the pop-up, and the film carries on.
@@ -19,10 +19,10 @@ Two layers, and they never mix:
 "Pause the film and talk to its characters" is what makes this different. Protect it above every other feature.
 
 ### Example
-Topic: *Why do AI chats forget things?*
-Abhimanyu sulks in the palace garden. Krishna strolls in. Subhadra enters and admits she fell asleep while the
-chakravyuha was being explained. Krishna: the message was cut off halfway, and AI has the same trouble. The user
-pauses: "Can't it just have a bigger memory?" Drona pops up and answers. Resume. Balarama walks in, plough on shoulder.
+Topic: *Why do AI chats forget things?* Sarvam wrote this one, start to finish: `web/samples/three-finger-tray.json`.
+Subhadra needs round laddoos packed in the blue basket. Drona counts instructions on three fingers, and every new
+instruction pushes out the oldest, until the laddoos themselves are gone. Abhimanyu sees why. The user pauses: "Can't
+it just have a bigger memory?" Krishna pops up and answers. Resume. Subhadra had packed them herself all along.
 
 ## What exists, and what's new
 
@@ -33,15 +33,18 @@ pauses: "Can't it just have a bigger memory?" Drona pops up and answers. Resume.
 | `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)`. Used by both layers |
 | `web/engine/moods.js` | Done. mood -> pose |
 | `web/engine/hall.js`, `web/engine/places/garden.js` | Done. Two places. Riverbank and war camp needed |
+| `web/engine/script.js` | Done. `repair`: puts a badly written screenplay right, so that a film always plays |
 | `web/engine/stage.js` | Done. `Reel`: turns beats into who is where, facing whom, at any moment. Pure |
-| `web/engine/camera.js` | Done. `focus` in, framing and movement out. Pure |
+| `web/engine/camera.js` | Done. `Camera`: follows, settles and cuts like a person would. Pure |
 | `web/engine/film.js`, `web/film.html` | Done for saved scripts: draws the reel, plays voices, pauses and resumes. Needs live scripts |
-| `scripts/film.mjs` | `npm run film -- half-told` records the voices for a saved script |
+| `server/story.mjs` | Done. `tell()`: any topic to a script, in three passes. Needs an endpoint |
+| `scripts/stories.mjs` | `npm run stories` writes scripts for ten topics to `tmp/stories/`, to read |
+| `scripts/film.mjs` | `npm run film -- three-finger-tray` records the voices for a saved script |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
-| `server/sarvam.mjs` | Written, tested only against a mock: `route` (Prism), `answer` (105B), `speak` (Bulbul) |
+| `server/sarvam.mjs` | Done: `route` (Prism), `write` and `answer` (105B), `speak` (Bulbul). Waits and retries when rate limited |
 | `server/prompt.mjs`, `server/index.mjs` | Written for the old question-only design. Need the story endpoint |
-| `web/engine/script.js`, `web/popup.js`, `web/index.html` | **To build** |
+| `web/popup.js`, `web/index.html` | **To build** |
 
 Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls), `npm run voices -- drona,shakuni ta`,
 `npm run bundle`. Node 22.9+. No dependencies and no build step: keep it that way unless there is a strong reason.
@@ -52,38 +55,31 @@ Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls
 after it arrives.
 
 ```
-{"title":"The Half-Told Secret","place":"garden","cast":["abhimanyu","krishna","subhadra","balarama"],"open":["abhimanyu"]}
-{"do":"narrate","reacts":"sad","text":"In the palace garden, one boy has been sulking since breakfast."}
-{"do":"enter","who":"krishna"}
-{"do":"say","who":"abhimanyu","to":"krishna","mood":"sad","focus":"speaker","reacts":"curious","text":"Uncle, why do I know only half the chakravyuha?"}
-{"do":"enter","who":"subhadra"}
-{"do":"say","who":"subhadra","to":"abhimanyu","mood":"confused","focus":"listener","reacts":"angry","text":"Because... I fell asleep while your father was explaining it!"}
-{"do":"say","who":"krishna","to":"abhimanyu","mood":"happy","focus":"both","reacts":"confused","text":"So the message was cut off halfway. An AI chat has the same trouble."}
-{"do":"say","who":"abhimanyu","to":"krishna","mood":"curious","focus":"both","reacts":"happy","text":"It falls asleep?"}
-{"do":"say","who":"krishna","to":"abhimanyu","mood":"explain","focus":"idea","reacts":"curious","text":"It can hold only so many words at once. When new ones come in, the oldest fall out."}
-{"do":"enter","who":"balarama"}
-{"do":"say","who":"balarama","to":"krishna","mood":"angry","focus":"all","reacts":"neutral","text":"Then why not just tell it everything again?"}
-{"do":"say","who":"krishna","to":"balarama","mood":"sly","focus":"both","reacts":"confused","text":"That is exactly what people do, brother. They write it a short summary."}
-{"do":"exit","who":"balarama"}
+{"title":"The Three-Finger Tray","topic":"Why do AI chats forget things?","place":"hall","cast":["subhadra","abhimanyu","drona"],"open":["subhadra","abhimanyu"]}
+{"do":"narrate","text":"In the palace hall, Subhadra wants Abhimanyu to pack those round laddoos before lunch."}
+{"do":"say","step":"wish","who":"subhadra","to":"abhimanyu","mood":"happy","shot":"two","text":"Pack those round laddoos in the blue basket for the east gate."}
+{"do":"react","who":"abhimanyu","to":"subhadra","mood":"happy"}
+{"do":"say","step":"once","who":"abhimanyu","to":"subhadra","mood":"happy","shot":"two","text":"Right, I'll pack them in the blue basket since the sweets need a container."}
+{"do":"enter","who":"drona","near":"abhimanyu","mood":"neutral"}
+{"do":"say","step":"once","who":"drona","to":"abhimanyu","mood":"neutral","shot":"two","text":"Three fingers. Round laddoos, blue basket, east gate."}
+{"do":"react","who":"abhimanyu","to":"drona","mood":"happy"}
+{"do":"say","step":"twice","who":"subhadra","to":"drona","mood":"warning","shot":"two","reacts":"neutral","text":"Acharya, do it before lunch, Abhimanyu's friend is visiting."}
 ```
 
 - `mood`: how the line is said. It sets the speaker's face and the voice.
-- `focus`: whose face the audience should be watching. See Camera.
-- `reacts`: the listener's mood while they hear it. It sets the listener's face, partway through the line. On a
-  `narrate`, it is the mood of whoever is already on stage.
-- `narrate`: one opening line, over the empty or opening scene. The characters get the last word, never the narrator.
-
-Save that as `web/samples/half-told.json` (an array) and build the whole film engine against it. No API needed.
+- `shot`: `two`, `close`, `idea` or `wide`. See Camera. **Whoever speaks is always in the picture.**
+- `react`: a silent moment on somebody's face, after a line that lands hard. This is the only way to show a listener alone.
+- `step`: which part of the story the line belongs to: wish, once, twice, thrice, cost, light, ask, fix, smile.
+- `narrate`: one opening line. The characters get the last word, never the narrator.
+- `near` and `reacts` are worked out by `repair`: who somebody walks up to, and what shows on the listener's face.
 
 The model decides **who, where, what, mood and whose face matters**. It never writes animation, framing or code.
 
 `script.js` repairs bad scripts instead of failing. A film must always play:
-- Ids in any case. Unknown character: drop the beat. Unknown place: use the hall. Unknown mood: `explain`.
-- Unknown `focus`: `both`. A second `idea`: `speaker`. No `reacts`: `neutral`. A `narrate` after the first line: drop it.
-- Someone speaks while off stage: insert an `enter` first.
-- No `to`: aim at the last other speaker.
-- More than three on stage: the one silent longest exits.
-- Over 200 characters: split at a sentence. More than 16 spoken lines: stop there.
+- Nobody speaks, is spoken to or reacts before we have watched them walk in. Missing entrances are added, late ones moved up.
+- Unknown character: drop the beat. Unknown place: the hall. Unknown mood: `neutral`. Unknown shot: `two`.
+- `idea` is used once, on the `light` line. A `narrate` after the first line is dropped. At most three `react`.
+- More than 16 spoken lines: stop there.
 
 ## The film engine
 
@@ -95,25 +91,26 @@ because the pop-up uses it.
 
 **Faces.** Six original poses plus `sad`, `afraid` and `angry`, so strong feelings don't share the thinking pose.
 
-**Stage (`stage.js`).** Up to three characters, spread evenly. Speakers turn to `to`, and everyone else turns to the
-speaker. Nobody faces front in the film. Walking is a slide with a bobbing step, about one second, facing the way
-they walk. Poses still snap. Don't tween between them.
+**Stage (`stage.js`).** Up to three characters (four fit), spread evenly. Speakers turn to `to`, and everyone else turns
+to the speaker, one after the other. Nobody faces front in the film. Nobody talks while somebody is walking in or out.
+People walk at the speed of their mood, slow down as they arrive, and stand beside whoever they came to see. The silence
+before a line depends on its mood: anger answers at once, sadness takes a moment. Poses still snap. Don't tween between them.
 
-**Camera (`camera.js`).** The story directs it, and code films it. The model's `focus` says whose face matters, and
-code turns that into framing, movement and timing. Pure function: beat in, framing out, so it can be tested.
+**Camera (`camera.js`).** The story directs it, and it moves the way a person would hold it.
 
-| `focus` | On screen |
+| When | On screen |
 |---|---|
-| `both` | The speaker and the person addressed |
-| `speaker` | Close on the speaker, for strong feeling |
-| `listener` | Close on the silent listener as the words land |
-| `all` | The whole place, for arrivals, loneliness or everyone together |
-| `idea` | A slow push in on the speaker. Once per film, on the line where the idea becomes clear |
+| Somebody comes in or leaves | Heads turn, then the camera pans to them and goes with them |
+| `two` | The two people talking, leaning towards the speaker, a little closer as the talk goes on |
+| `close` | A cut to the speaker alone, for strong feeling |
+| `react` | A cut to a silent face |
+| `idea` | A slow move in on the speaker. Once per film, on the line where the idea becomes clear |
+| `wide` | Everyone on stage |
 
-- Opening, `narrate`, `enter` and `exit`: wide.
-- Never cut in the middle of a line. Hold each framing for at least two seconds.
-- Every held shot drifts very slightly, so nothing looks frozen. A short silence before the `idea` line and the last line.
-- With reduced motion on, cut instead of moving, and don't drift.
+- It follows its subject on a spring, so it speeds up and settles instead of sliding from frame to frame.
+- Cuts happen only between lines, and never within a second of each other.
+- It is never perfectly still, and scenery further away moves less (`layers()` in each place).
+- With reduced motion on, it only cuts.
 
 **Voice follows mood.** Bulbul takes pace and loudness, so sad is slower and softer, anger louder and faster.
 
@@ -148,19 +145,21 @@ the interrupted line from its beginning, then carries on.
 
 `server/prompt.mjs` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
-**A story takes two calls.** `sarvam-105b` plans it, then `sarvam-105b-conversations` writes the script from the plan.
-In tests, one call was fast but gave muddled ideas and the same cast every time. The plan says: how the tech really
-works, what beginners get wrong, an everyday situation in the epic's world that works by the same steps, who is in it
-and what they want, how each feeling changes, how the wrong idea fails, the plain sentence that makes it clear, and the
-twist. Planning takes 11 to 16 seconds, so the title card must make the wait pleasant and honest.
+**A story takes three passes**, all in `server/story.mjs`, and Sarvam writes every word. Never hand-write or hand-fix a script:
+if a film is weak, fix the instructions.
+1. **Story** (`sarvam-105b`, which thinks first, 20 to 35 seconds). One person behaves exactly like the technology,
+   without knowing it, three times, each time worse. Three writers start together from different characters, and an
+   editor call picks the best. This is where a film is won or lost.
+2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). Entrances, exits, what every line must do, what each
+   person feels, moods and shots. Three attempts, and the one that breaks the fewest rules is used, then `repair`.
+3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character knows only
+   their own part and what has been said aloud so far, so nobody can give away the end.
 
-The story prompt must ask for: someone who wants something, the idea turning up through what happens and not
-through a lecture, one plain statement of the idea in the second half, humour from character, and an ending with a
-turn. 12 to 15 spoken lines, each under 160 characters, two to four characters, one or two entrances.
+The title card must make the wait pleasant and honest.
 
 ## The cast
 
-Add `story` notes to `cast.js` so the model gets relationships right.
+`people` in `cast.js` tells the writer who they are to each other, how they talk, and what they call one another.
 
 | Character | For the story prompt |
 |---|---|
@@ -204,10 +203,9 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 2. **Voices.** `npm run voices`, listen, update `cast.js`. Include voices for Subhadra and Balarama.
 3. **Head turns and new faces**, then Subhadra and Balarama. Add turned views to the pose sheet.
 4. **Film from the sample file:** stage, walking, camera, pause and resume, with real voices.
-   *Done when `half-told.json` plays from title to end and feels like a scene.*
-5. **Written stories:** `/api/story`, `script.js`, and `npm run stories`, which writes scripts for ten topics to
-   `tmp/stories/` as readable text. Read them and fix the prompt before touching the interface. Endings are the
-   weakest part so far.
+   *Done when `three-finger-tray.json` plays from title to end and feels like a scene.*
+5. **Written stories:** `/api/story`, and `npm run stories`, which writes scripts for ten topics to `tmp/stories/` as
+   readable text. Read them and fix the prompts before touching the interface. The writer works; the endpoint is to do.
    Topics: why AI chats forget, one-time passwords, APIs, the cloud, encryption, caching, AI making things up,
    AI agents, how search finds things, why apps need updates.
 6. **`web/index.html`:** topic, language, optional line about you, then the film.

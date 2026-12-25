@@ -2,11 +2,14 @@
 //   route()  Sarvam Prism  -> which angle should answer first
 //   answer() Sarvam 105B   -> the answer, streamed one spoken line at a time
 //   speak()  Bulbul        -> one line of audio
+import { setTimeout as sleep } from 'node:timers/promises';
+
 const BASE = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
 export const MODELS = {
   route: process.env.SARVAM_ROUTE_MODEL || 'sarvam-prism',
   // The conversations variant of sarvam-105b never spends time on reasoning.
   chat: process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
+  think: process.env.SARVAM_THINK_MODEL || 'sarvam-105b',
   voice: process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash',
 };
 export const LANGUAGES = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN' };
@@ -21,14 +24,20 @@ export class SarvamError extends Error {
 async function call(path, body, key, { signal, timeout = 90_000 } = {}) {
   if (!key) throw new SarvamError(401, 'No Sarvam API key was given');
   const limit = AbortSignal.timeout(timeout);
-  const res = await fetch(BASE + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'api-subscription-key': key },
-    body: JSON.stringify(body),
-    signal: signal ? AbortSignal.any([signal, limit]) : limit,
-  });
-  if (!res.ok) throw new SarvamError(res.status, await res.text());
-  return res;
+  const stop = signal ? AbortSignal.any([signal, limit]) : limit;
+  for (let tries = 0; ; tries++) {
+    const res = await fetch(BASE + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'api-subscription-key': key },
+      body: JSON.stringify(body),
+      signal: stop,
+    });
+    if (res.ok) return res;
+    const why = await res.text();
+    if (res.status !== 429 || tries === 5) throw new SarvamError(res.status, why);
+    // too many requests this minute: wait a little longer each time
+    await sleep((Number(res.headers.get('retry-after')) || 1.5 * 2 ** tries) * 1000 * (0.8 + Math.random() * 0.4), null, { signal: stop });
+  }
 }
 
 export async function route(question, angles, key, opt) {
@@ -64,6 +73,16 @@ export async function* answer(messages, key, opt) {
   if (last) yield last;
 }
 
+// One whole reply. think: use the model that reasons first (slower, better at planning).
+export async function write(messages, key, { think = false, max = think ? 16000 : 400, temperature = 0.8, ...opt } = {}) {
+  const res = await call('/v2/chat/completions', {
+    model: think ? MODELS.think : MODELS.chat, messages, temperature, max_tokens: max, ...(think ? { reasoning_effort: 'low' } : {}),
+  }, key, opt);
+  const { message, finish_reason } = (await res.json()).choices[0];
+  if (!message.content?.trim()) throw new SarvamError(502, `the model returned nothing (${finish_reason})`);
+  return message.content.trim();
+}
+
 export function parseLine(raw) {
   const s = raw.trim().replace(/^```\w*|```$/g, '').replace(/,$/, '').trim();
   if (!s || s === '[' || s === ']') return null;
@@ -94,9 +113,10 @@ async function* sse(stream) {
 }
 
 // How each mood is spoken: speed and loudness.
+// People at home talk faster than a recording, so even a calm line is a little quicker than 1.
 const DELIVERY = {
-  sad: [0.88, 0.85], fear: [1.1, 0.95], angry: [1.1, 1.35], warning: [0.95, 1.2], whisper: [0.9, 0.65],
-  happy: [1.06, 1.1], sly: [0.94, 1], explain: [0.97, 1], confused: [0.96, 0.95],
+  neutral: [1.12, 1], curious: [1.14, 1], explain: [1.08, 1], confused: [1.04, 0.95], sly: [1.04, 1], happy: [1.18, 1.1],
+  warning: [1.08, 1.2], angry: [1.2, 1.35], fear: [1.22, 0.95], whisper: [1, 0.65], sad: [0.96, 0.85],
 };
 
 // An optional local file can turn a mood into markup for expressive voice models.
@@ -104,7 +124,7 @@ const local = await import('./local/voice-tags.mjs').catch(() => null);
 
 export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' }, key, opt) {
   const expressive = !MODELS.voice.endsWith('flash') && local;
-  const [pace, loudness] = DELIVERY[mood] || [1, 1];
+  const [pace, loudness] = DELIVERY[mood] || DELIVERY.neutral;
   const res = await call('/text-to-speech', {
     model: MODELS.voice,
     text: expressive ? local.tag(text, mood) : text,
