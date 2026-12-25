@@ -3,8 +3,9 @@ import { Pen, spline, ellipse, tube, INK } from '../ink.js';
 
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].flatMap((q) => [q, q]);
 
-export function garden(seed = 11) {
+function paint(seed) {
   const p = new Pen(seed, { wobble: 1.3, line: 5 });
+  p.layer(0.5);
   p.raw('<defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD0CF"/><stop offset=".6" stop-color="#FBE3B0"/><stop offset="1" stop-color="#FBD08A"/></linearGradient></defs><rect x="-10" y="-10" width="1020" height="640" fill="url(#dusk)"/>');
   p.raw('<circle cx="640" cy="150" r="74" fill="#FFF3C9" opacity=".55"/>');
   p.flat(ellipse(640, 150, 46, 46), '#FFE08A');
@@ -12,6 +13,7 @@ export function garden(seed = 11) {
   // far hills
   p.flat(spline([[-40, 420], [60, 300], [220, 330], [380, 280], [560, 335], [740, 285], [900, 325], [1060, 290], [1060, 480], [-40, 480]], true), '#A9CFA0');
   // the palace
+  p.layer(0.34);
   p.raw('<g opacity=".92">');
   const wall = '#F3C9A2', roof = '#E08A5B';
   p.blob(spline(box(300, 300, 700, 440), true, 12), wall, 3);
@@ -24,6 +26,7 @@ export function garden(seed = 11) {
   for (const x of [330, 412, 500, 588, 670]) p.blob(spline([[x - 15, 440], [x - 15, 440], [x - 15, 372], [x, 350], [x + 15, 372], [x + 15, 440], [x + 15, 440]], true, 6), '#A8623A', 2.6);
   p.raw('</g>');
   // hedge, with flowers
+  p.layer(0.12);
   const hedge = [[-40, 540], [-40, 540]];
   for (let x = -40, i = 0; x <= 1040; x += 45, i++) hedge.push([x, i % 2 ? 402 : 420]);
   p.blob(spline([...hedge, [1040, 540], [1040, 540]], true), '#5BA35F', 4);
@@ -37,6 +40,7 @@ export function garden(seed = 11) {
   p.blob(spline(box(-20, 458, 1020, 474), true, 30), '#FFF6E2', 3.6);
   p.blob(spline(box(-20, 506, 1020, 520), true, 30), '#F1DFBD', 3.6);
   // grass and path
+  p.layer(0);
   p.raw('<rect x="-10" y="520" width="1020" height="110" fill="#86BC58"/>');
   p.flat(spline([[-20, 562], [240, 546], [500, 542], [760, 546], [1020, 560], [1020, 612], [760, 602], [500, 600], [240, 604], [-20, 614]], true), '#F0D8A0');
   p.stroke([[-10, 521], [500, 520], [1010, 521]], 4, INK, 0.9);
@@ -56,5 +60,7 @@ export function garden(seed = 11) {
     p.raw('</g>');
     for (const [a, b] of [[10, 222], [70, 214], [118, 158], [-6, 160], [56, 128]]) p.blob(spline([[x + a * s, b - 10], [x + a * s + 9, b], [x + a * s + 3, b + 13], [x + a * s - 8, b + 4]], true, 4), '#F8B823', 2.8);
   }
-  return `<svg class="place" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${p}</svg>`;
+  return p;
 }
+
+export const garden = { layers: () => paint(11).sheets('place') };

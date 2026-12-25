@@ -178,5 +178,15 @@ export class Pen {
 
   dot(x, y, r, color) { return this.flat(ellipse(x, y, r), color); }
 
+  // Scenery in layers, from far to near. Call layer(depth) before drawing each one.
+  layer(depth) { (this.layers ??= []).push({ depth, from: this.out.length }); return this; }
+
+  sheets(cls) {
+    return this.layers.map(({ depth, from }, i) => ({
+      depth,
+      svg: `<svg class="${cls}" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${this.out.slice(from, this.layers[i + 1]?.from).join('')}</svg>`,
+    }));
+  }
+
   toString() { return this.out.join(''); }
 }

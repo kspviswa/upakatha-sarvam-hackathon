@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
 import { draw, POSES } from '../web/engine/rig.js';
 import { Reel } from '../web/engine/stage.js';
+import { repair } from '../web/engine/script.js';
 import { MOODS, poseFor } from '../web/engine/moods.js';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
 
@@ -52,13 +52,23 @@ test('strong feelings each have their own face', () => {
   const faces = ['neutral', 'curious', 'happy', 'angry', 'warning', 'sad', 'fear'].map(poseFor);
   assert.equal(new Set(faces).size, faces.length);
 });
-const SCRIPT = JSON.parse(readFileSync(new URL('../web/samples/half-told.json', import.meta.url), 'utf8'));
+const NAMES = Object.keys(cast.looks);
 const reelOf = ([head, ...beats], seconds = 3) => {
   const reel = new Reel({ open: head.open });
-  beats.forEach((b, i) => reel.push({ ...b, last: i === beats.length - 1 }, b.text ? seconds : 0));
+  const lastLine = beats.findLast((b) => b.text);
+  beats.forEach((b) => reel.push({ ...b, last: b === lastLine }, b.text ? seconds : 0));
   reel.finish();
   return reel;
 };
+const say = (who, to, more = {}) => ({ do: 'say', who, to, mood: 'neutral', shot: 'two', text: `${who} speaks to ${to}.`, ...more });
+// Every kind of beat and shot, with people coming and going.
+const SCRIPT = repair([{ title: 'T', place: 'garden', open: ['subhadra'] },
+  { do: 'narrate', text: 'Once.' }, { do: 'enter', who: 'drona', mood: 'happy' },
+  say('subhadra', 'drona'), say('drona', 'subhadra', { shot: 'close', mood: 'sad' }), { do: 'react', who: 'subhadra', mood: 'angry' },
+  say('subhadra', 'drona', { mood: 'angry' }), { do: 'enter', who: 'abhimanyu', mood: 'fear' },
+  say('abhimanyu', 'subhadra', { shot: 'wide' }), say('subhadra', 'abhimanyu', { shot: 'close' }), say('drona', 'abhimanyu', { step: 'light' }),
+  { do: 'exit', who: 'subhadra', mood: 'sad' }, say('abhimanyu', 'drona', { shot: 'close' }), say('drona', 'abhimanyu')], NAMES);
+
 test('in the film, people face each other and never the viewer', () => {
   const reel = reelOf(SCRIPT);
   for (const c of reel.cues.filter((q) => q.who)) {
@@ -70,21 +80,59 @@ test('in the film, people face each other and never the viewer', () => {
     }
   }
 });
+test('whoever speaks is in the picture for the whole line, standing still', () => {
+  for (const seconds of [0.8, 3, 9]) for (const still of [false, true]) {
+    const reel = reelOf(SCRIPT, seconds);
+    for (const c of reel.cues.filter((q) => q.who)) for (let t = c.t0; t < c.t1; t += 0.1) {
+      const { people, view } = reel.at(t, still), me = people.find((a) => a.id === c.who);
+      assert.ok(!me.walking, `${c.who} speaks while still walking in`);
+      assert.ok(Math.abs(me.x - view.cx) < view.w / 2 - 50, `${c.who} is out of the picture at ${t.toFixed(1)}`);
+    }
+  }
+});
+test('we watch people walk in and out, and nobody talks over it', () => {
+  const reel = reelOf(SCRIPT);
+  for (const [id, { moves }] of Object.entries(reel.actors)) for (const m of moves) {
+    if (m.a > 0 && m.a < 1000 && m.b > 0 && m.b < 1000) continue;
+    assert.ok(!reel.cues.some((c) => c.t0 < m.t1 && c.t1 > m.t0), `${id} comes or goes during a line`);
+    const t = m.a < 0 || m.a > 1000 ? m.t1 - 0.1 : m.t0 + 0.2, { view, people } = reel.at(t), me = people.find((a) => a.id === id);
+    assert.ok(Math.abs(me.x - view.cx) < view.w / 2, `the camera misses ${id}`);
+  }
+});
 test('lines never overlap, and the camera never cuts in the middle of one', () => {
   for (const seconds of [0.8, 3, 9]) {
-    const reel = reelOf(SCRIPT, seconds);
+    const reel = reelOf(SCRIPT, seconds), cuts = reel.camera.shots.filter((s) => s.cut);
     reel.cues.forEach((c, i) => i && assert.ok(c.t0 >= reel.cues[i - 1].t1));
-    for (const s of reel.shots.slice(1)) assert.ok(!reel.cues.some((c) => s.t > c.t0 && s.t < c.t1));
+    for (const s of cuts) assert.ok(!reel.cues.some((c) => s.t > c.t0 && s.t < c.t1));
+    cuts.forEach((s, i) => i && assert.ok(s.t - cuts[i - 1].t > 1, 'two cuts too close together'));
     for (let t = 0; t < reel.length; t += 0.21) {
       const { cx, cy, w, h } = reel.at(t).view;
       assert.ok(cx - w / 2 > -0.01 && cx + w / 2 < 1000.01 && cy - h / 2 > -0.01 && cy + h / 2 < 620.01);
     }
   }
 });
-test('a messy script still plays: speaking off stage, no listener, a fourth person', () => {
-  const reel = reelOf([{ open: ['a'] }, { do: 'say', who: 'b', text: 'x' }, { do: 'enter', who: 'c' }, { do: 'say', who: 'd', to: 'nobody', focus: 'odd', mood: 'odd', text: 'y' }, { do: 'exit', who: 'zed' }]);
-  assert.equal(reel.order.length, 3);
-  assert.ok(reel.order.includes('d') && reel.order.includes('b'));
+test('the camera moves like a hand: no jumps between cuts, and the same way every time', () => {
+  const [a, b] = [reelOf(SCRIPT), reelOf(SCRIPT)], cuts = a.camera.shots.filter((s) => s.cut).map((s) => s.t);
+  b.at(b.length); // looking ahead must not change anything
+  let was = a.at(0).view, speed = 0;
+  for (let t = 1 / 30; t < a.length; t += 1 / 30) {
+    const now = a.at(t).view, step = Math.hypot(now.cx - was.cx, now.cy - was.cy, now.w - was.w);
+    assert.deepEqual(now, b.at(t).view);
+    if (!cuts.some((c) => Math.abs(c - t) < 0.08)) assert.ok(step < 40 && Math.abs(step - speed) < 14, `a jolt at ${t.toFixed(2)}: ${step.toFixed(1)} after ${speed.toFixed(1)}`);
+    was = now; speed = step;
+  }
+});
+test('a badly written screenplay is put right before it is filmed', () => {
+  const [head, ...beats] = repair([{ open: ['Krishna', 'Nobody', 'drona'] },
+    { do: 'say', who: 'Subhadra', to: 'abhimanyu', mood: 'hurry', shot: 'odd', text: 'a' }, // neither is here yet
+    { do: 'enter', who: 'abhimanyu', mood: 'happy' }, { do: 'narrate', text: 'late' }, { do: 'say', who: 'guard', text: 'b' },
+    { do: 'enter', who: 'subhadra' }, { do: 'exit', who: 'drona' }, say('drona', 'krishna', { shot: 'idea' }), say('krishna', 'drona', { step: 'light' })], NAMES);
+  assert.deepEqual(head.open, ['krishna', 'drona']);
+  assert.deepEqual(beats.map((b) => `${b.do} ${b.who}`), ['enter subhadra', 'enter abhimanyu', 'say subhadra', 'say drona', 'say krishna']);
+  assert.deepEqual(beats.filter((b) => b.do === 'say').map((b) => `${b.mood} ${b.shot}`), ['neutral two', 'neutral two', 'neutral idea']);
+  assert.deepEqual(repair([{}], NAMES), [{ open: [], cast: [] }]);
+  const reel = reelOf([{ open: ['drona'] }, ...['krishna', 'arjuna', 'bhishma', 'shakuni'].map((w) => say(w, 'drona'))]);
+  assert.equal(reel.order.length, 4);
 });
 test('every mood has a pose and every angle has a teacher', () => {
   for (const m of Object.keys(MOODS)) assert.ok(POSES[poseFor(m)]);

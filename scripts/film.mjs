@@ -1,11 +1,11 @@
-// npm run film -- half-told : records the voices for a script in web/samples/, so the film plays
+// npm run film -- three-finger-tray : records the voices for a script in web/samples/, so the film plays
 // without a key. Lines already recorded are kept. Clips no longer in the script are listed.
 import fs from 'node:fs';
 import { speak } from '../server/sarvam.mjs';
 import { voiceOf } from '../web/casts/mahabharata/cast.js';
 import { clipName } from '../web/engine/stage.js';
 
-const name = process.argv[2] || 'half-told', dir = `web/samples/${name}`;
+const name = process.argv[2] || 'three-finger-tray', dir = `web/samples/${name}`;
 const lines = JSON.parse(fs.readFileSync(`${dir}.json`, 'utf8')).filter((b) => b.text)
   .map((b) => { const voice = voiceOf(b.who || 'narrator'); return { ...b, voice, file: clipName(voice, b) }; });
 fs.mkdirSync(dir, { recursive: true });

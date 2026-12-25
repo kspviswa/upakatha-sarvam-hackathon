@@ -4,7 +4,7 @@ import { draw } from './rig.js';
 import { hash, rng } from './ink.js';
 import { audio } from './player.js';
 import { Reel } from './stage.js';
-import { FLOOR, WORLD } from './camera.js';
+import { FLOOR, WORLD, parallax } from './camera.js';
 import { hall } from './hall.js';
 import { garden } from './places/garden.js';
 
@@ -23,6 +23,15 @@ function mouthsOf(buffer) {
   const top = Math.max(...rms, 0.01);
   return rms.map((v) => (v < top * 0.1 ? 0 : v < top * 0.32 ? 1 : v < top * 0.62 ? 2 : 3));
 }
+
+// How strongly each moment is spoken, smoothed: heads move with the weight of the words.
+const weightOf = (mouths) => {
+  let v = 0;
+  return mouths.map((m) => { v += (m / 3 - v) * (m / 3 > v ? 0.45 : 0.16); return v; });
+};
+const along = (list, f) => { const i = Math.floor(f), a = list[i] || 0; return a + ((list[i + 1] || 0) - a) * (f - i); };
+// Slow, uneven swaying, so that nobody stands like a post.
+const sway = (id, t) => { const n = hash(id) % 100; return Math.sin(t * 0.61 + n) * 0.6 + Math.sin(t * 1.07 + n * 1.7) * 0.4; };
 
 // No audio for this line: mime it at a natural speed.
 function mimed(text) {
@@ -55,7 +64,9 @@ export class Film {
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.classList.add('film');
     el.innerHTML = '';
-    this.world = make('world', el, (PLACES[this.head.place] || hall)());
+    this.layers = (PLACES[this.head.place] || hall).layers();
+    this.world = make('world', el, this.layers.map((l) => l.svg).join(''));
+    this.layers.forEach((l, i) => { l.el = this.world.children[i]; });
     this.say = make('say', el, '<b></b><span></span><i></i>');
     this.card = make('card', el, '<small>A new story</small><h2></h2><p></p>');
     this.card.querySelector('h2').textContent = this.head.title;
@@ -74,10 +85,10 @@ export class Film {
   }
 
   async load() {
-    const clips = this.beats.map((b) => (b.text ? this.clip(b) : null));
+    const clips = this.beats.map((b) => (b.text ? this.clip(b) : null)), lastLine = this.beats.findLast((b) => b.text);
     for (const [i, beat] of this.beats.entries()) {
       const c = await clips[i];
-      this.reel.push({ ...beat, last: i === this.beats.length - 1 }, c?.seconds, c || {});
+      this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
     }
     this.reel.finish();
     this.set('ready');
@@ -134,6 +145,7 @@ export class Film {
     const { people, cue, view } = this.reel.at(t, this.still);
     const W = this.el.clientWidth || WORLD[0], k = W / view.w;
     this.world.style.transform = `translate(${-(view.cx - view.w / 2) * k}px, ${-(view.cy - view.h / 2) * k}px) scale(${k})`;
+    for (const l of this.layers) if (l.depth) l.el.style.transform = this.still ? '' : parallax(l.depth, view);
     const here = new Set(people.map((a) => a.id));
     for (const [id, p] of Object.entries(this.puppets)) p.el.style.display = here.has(id) ? '' : 'none';
     for (const a of people) this.pose(a, t, cue);
@@ -170,9 +182,10 @@ export class Film {
     }
     let y = 0, tilt = 0, sx = 1, sy = 1;
     if (!this.still) {
-      if (a.walking) { const s = (a.walked / 62) * Math.PI; y = -Math.abs(Math.sin(s)) * 13; tilt = Math.sin(s) * 2.6; }
+      if (a.walking) { const s = (a.walked / 58) * Math.PI; y = -Math.abs(Math.sin(s)) * 12 * a.slowing; tilt = (Math.sin(s) * 2.4 + a.turn * 1.6) * a.slowing; }
       if (a.since < 0.3 && t > 0.3) { const q = 1 - a.since / 0.3, b = q * q * Math.cos(a.since * 14); sx = 1 + 0.06 * b; sy = 1 - 0.07 * b; } // snap into the pose
-      if (talking) { y -= mouth * 1.3; tilt += Math.sin((t - cue.t0) * 3.1) * 0.9; }
+      else tilt = sway(a.id, t) * 0.55;
+      if (talking) { const v = along(cue.weight, (t - cue.t0) / STEP); y -= v * 5; tilt += a.turn * (0.7 + v * 2.1); } // lean in on the words that matter
       const br = Math.sin(t * 1.85 + (hash(a.id) % 7));
       p.breath.style.transform = `scale(${1 + br * 0.003}, ${1 - br * 0.006})`;
     }
@@ -200,7 +213,7 @@ export class Film {
 export const FILM_CSS = `
 .film{position:relative;aspect-ratio:${WORLD[0]}/${WORLD[1]};overflow:hidden;background:#2B1A10;--wall:#3F8F5B;user-select:none}
 .film .world{position:absolute;left:0;top:0;width:${WORLD[0]}px;height:${WORLD[1]}px;transform-origin:0 0}
-.film .world>svg{position:absolute;inset:0;width:100%;height:100%}
+.film .world>svg{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0}
 .film .puppet{position:absolute;left:0;top:0;transform-origin:50% 98.5%}
 .film .puppet svg{display:block;width:100%;height:100%;overflow:visible}
 .film .breath{transform-box:fill-box;transform-origin:50% 100%}

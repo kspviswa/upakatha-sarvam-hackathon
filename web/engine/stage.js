@@ -3,111 +3,181 @@
 // a film is this reel plus a clock, so pausing is just stopping the clock.
 import { hash } from './ink.js';
 import { poseFor } from './moods.js';
-import { frame, nextShot, view } from './camera.js';
+import { Camera, wide, around, group, two, close, follow } from './camera.js';
 
-const SLOTS = [[], [500], [325, 675], [205, 500, 795]];
-const TITLE = 2.8, MAX = 3;
-const HOLD = 2; // seconds before the camera may leave a framing
-const REACT = 0.45; // how far into a line the listener's face changes
+const SLOTS = [[], [500], [360, 640], [220, 500, 780], [140, 380, 620, 860]];
+const TITLE = 2.8, MAX = 4, OFF = 175; // OFF: how far outside the picture people wait
+const HOLD = 1.3; // after a cut, seconds before the next one
+const INNER = ['think', 'sad', 'angry', 'afraid']; // feelings that show on somebody who is only listening
+const REACT = 0.65; // how far into a line it starts to show on the listener's face
+
+// People don't answer at the same speed every time. Seconds of silence before a line, by mood.
+const PAUSE = { angry: 0.08, happy: 0.16, warning: 0.18, curious: 0.28, neutral: 0.28, explain: 0.34, sly: 0.36, fear: 0.36, whisper: 0.42, confused: 0.5, sad: 0.58 };
+// How fast people walk when they feel like this.
+const WALK = { happy: 520, angry: 560, warning: 480, fear: 560, sad: 270, whisper: 300, sly: 330 };
 
 // The file name of a line's audio. Change the words, mood or voice and the name changes too.
 export const clipName = (voice, { mood = 'neutral', text }) => hash([voice, mood, text].join('|')).toString(36) + '.mp3';
+
+const settle = (k) => 1 - (1 - k) ** 1.7; // arriving: slow down
+const leave = (k) => k ** 1.25; // going: pick up speed
 
 export class Reel {
   constructor({ open = [], sizes = {} } = {}) {
     this.t = TITLE;
     this.sizes = sizes;
-    this.actors = {}; // id -> { moves: [{ t0, t1, a, b }], looks: [{ t, pose, turn }] }
+    this.actors = {}; // id -> { moves: [{ t0, t1, a, b, gait }], looks: [{ t, pose, turn }] }
     this.cues = []; // spoken lines, in order
-    this.shots = [{ ...nextShot(null, frame('all'), 0) }];
+    this.camera = new Camera();
     this.spoke = {};
+    this.heat = 0; // the camera comes a little closer while the same two keep talking
     this.order = open.slice(0, MAX);
     this.order.forEach((id, i) => {
       this.actors[id] = { moves: [{ t0: 0, t1: 0, a: this.slot(i), b: this.slot(i) }], looks: [] };
       this.look(id, 0, 'neutral', i && i === this.order.length - 1 ? -1 : 1);
     });
+    this.shoot('wide', { t: 0, aim: wide });
   }
 
   slot(i, n = this.order.length) { return SLOTS[n][i]; }
   x(id) { return this.actors[id].moves.at(-1).b; }
   last(id) { return this.actors[id].looks.at(-1); }
   towards(a, b) { return Math.sign(this.x(b) - this.x(a)) || 1; }
-  body(id, turn) { return { id, x: this.x(id), size: this.sizes[id], turn }; }
+
+  // Where somebody is at time t, walking or standing.
+  step(id, t) {
+    const { moves } = this.actors[id];
+    let m = moves[0];
+    for (const n of moves) if (n.t0 <= t) m = n;
+    if (t < m.t0) return null;
+    const k = m.t1 > m.t0 ? Math.min(1, (t - m.t0) / (m.t1 - m.t0)) : 1;
+    const x = m.a + (m.b - m.a) * (m.gait || settle)(k);
+    return { x, walked: k < 1 ? Math.abs(x - m.a) : 0, walking: k < 1, slowing: m.gait ? 1 : Math.min(1, (1 - k) * 3) };
+  }
+
+  body(id, t) { return { x: this.step(id, t)?.x ?? this.x(id), size: this.sizes[id] }; }
+
+  everyone() { return this.order.map((id) => ({ x: this.x(id), size: this.sizes[id] })); }
+  others(id) { return this.order.filter((o) => o !== id).map((o) => this.x(o)); }
 
   look(id, t, pose, turn) {
-    const was = this.last(id);
-    if (!was || was.pose !== pose || was.turn !== turn) this.actors[id].looks.push({ t, pose, turn });
+    const { looks } = this.actors[id], was = looks.at(-1);
+    if (was && was.pose === pose && was.turn === turn) return;
+    while (looks.length > 1 && looks.at(-1).t > t) looks.pop();
+    looks.push({ t, pose, turn });
   }
 
-  walk(id, to, t, seconds) { this.actors[id].moves.push({ t0: t, t1: t + seconds, a: this.x(id), b: to }); }
+  walk(id, to, t, seconds, gait) { this.actors[id].moves.push({ t0: t, t1: t + seconds, a: this.x(id), b: to, gait }); }
 
-  shoot(framing, t, seconds) {
-    const s = nextShot(this.shots.at(-1), framing, t, seconds);
-    if (s) this.shots.push(s);
+  tight() { return this.key.startsWith('close'); }
+
+  shoot(key, shot) {
+    if (shot.cut) this.lastCut = shot.t;
+    this.key = key;
+    this.camera.shoot({ key, ...shot });
   }
 
-  // Everyone else shuffles along and looks at whoever is coming or going.
-  shuffle(who, seconds) {
+  // Everyone else notices, one after the other, and makes room.
+  notice(who, seconds) {
     this.order.forEach((id, i) => {
       if (id === who) return;
-      if (this.slot(i) !== this.x(id)) this.walk(id, this.slot(i), this.t, seconds);
-      this.look(id, this.t + 0.25, 'neutral', this.towards(id, who));
+      const slot = this.slot(i);
+      this.look(id, this.t + 0.12 + (hash(id) % 5) * 0.06, 'neutral', this.towards(id, who));
+      if (slot !== this.x(id)) this.walk(id, slot, this.t + seconds * 0.3, seconds * 0.7);
     });
   }
 
-  enter(who) {
+  // Somebody walks in. We see them come, all the way, before anyone says a word.
+  enter({ who, mood = 'neutral', near }) {
     if (this.order.includes(who)) return;
-    if (this.order.length === MAX) this.exit([...this.order].sort((a, b) => (this.spoke[a] || 0) - (this.spoke[b] || 0))[0]);
-    const right = this.order.length % 2 === 1;
+    if (this.order.length === MAX) this.exit({ who: [...this.order].sort((a, b) => (this.spoke[a] || 0) - (this.spoke[b] || 0))[0] });
+    // on the side of the person they have come to see
+    const i = this.order.indexOf(near), right = i < 0 ? this.order.length % 2 === 1 : i >= this.order.length / 2 || this.order.length === 1;
     this.order[right ? 'push' : 'unshift'](who);
-    const from = right ? 1170 : -170, to = this.slot(this.order.indexOf(who));
-    const seconds = 0.55 + Math.abs(to - from) / 700;
+    const from = right ? 1000 + OFF : -OFF, to = this.slot(this.order.indexOf(who)), turn = right ? -1 : 1;
+    const seconds = 0.35 + Math.abs(to - from) / (WALK[mood] || 400);
     const back = this.actors[who];
     this.actors[who] = { moves: [...(back?.moves || []), { t0: this.t, t1: this.t + seconds, a: from, b: to }], looks: back?.looks || [] };
-    this.shoot(frame('all'), this.t);
-    this.look(who, this.t, 'neutral', right ? -1 : 1);
-    this.shuffle(who, seconds);
-    this.t += seconds + 0.2;
+    this.look(who, this.t, poseFor(mood), turn);
+    this.notice(who, seconds);
+    // heads turn first, and that is why the camera turns
+    const start = this.t, end = start + seconds, all = this.everyone();
+    this.shoot(`enter:${who}`, { t: start + 0.1, cut: this.tight(), smooth: 0.75, rest: end, aim: (t) => (t < end - 0.35 ? follow(this.body(who, t), turn) : group(all)) });
+    this.heat = 0;
+    this.t = end + 0.4;
   }
 
-  exit(who) {
+  // Somebody leaves. We watch them go, and so does everybody else.
+  exit({ who, mood = 'neutral' }) {
     const i = this.order.indexOf(who);
-    if (i < 0) return;
-    const right = this.x(who) >= 500, to = right ? 1170 : -170;
-    const seconds = 0.55 + Math.abs(to - this.x(who)) / 700;
-    this.shoot(frame('all'), this.t);
-    this.look(who, this.t, 'neutral', right ? 1 : -1);
-    this.walk(who, to, this.t, seconds);
+    if (i < 0 || this.order.length < 2) return;
+    const right = this.x(who) >= 500, to = right ? 1000 + OFF : -OFF, turn = right ? 1 : -1;
+    const seconds = 0.35 + Math.abs(to - this.x(who)) / (WALK[mood] || 400), at = this.body(who, this.t);
+    this.shoot(`turn:${who}`, { t: this.t, cut: this.tight(), smooth: 0.8, aim: () => around([at], 640, at.x) });
+    this.t += 0.5;
+    this.look(who, this.t, poseFor(mood), turn);
+    this.walk(who, to, this.t, seconds, leave);
     this.order.splice(i, 1);
-    this.shuffle(who, seconds);
-    this.t += seconds + 0.2;
+    this.notice(who, seconds);
+    const end = this.t + seconds, rest = this.everyone();
+    this.shoot(`exit:${who}`, { t: this.t, smooth: 0.8, rest: end, aim: (t) => (t < end - 0.25 ? follow(this.body(who, t), turn) : group(rest)) });
+    this.heat = 0;
+    this.t = end + 0.35;
+  }
+
+  // A silent moment on somebody's face.
+  react({ who, mood }) {
+    if (!this.order.includes(who)) return;
+    const { turn } = this.last(who), at = this.body(who, this.t), others = this.others(who);
+    this.look(who, this.t + 0.22, poseFor(mood), turn);
+    for (const id of this.order) if (id !== who && !INNER.includes(this.last(id).pose)) this.look(id, this.t, 'neutral', this.last(id).turn);
+    this.shoot(`close:${who}`, { t: this.t, cut: this.key !== `close:${who}`, smooth: 1.6, aim: () => close(at, others) });
+    this.t += 1.35;
+  }
+
+  // Whoever speaks is always in the picture.
+  film(beat, start, seconds, who, to) {
+    const a = this.body(who, start), b = to && this.body(to, start), others = this.others(who);
+    const tight = this.tight();
+    if (beat.shot === 'close') return this.shoot(`close:${who}`, { t: start - 0.12, cut: this.key !== `close:${who}`, smooth: 2.4, aim: () => close(a, others) });
+    if (beat.shot === 'idea') {
+      if (tight) this.shoot('two', { t: start - 0.5, cut: true, aim: () => two(a, b) });
+      return this.shoot(`close:${who}`, { t: start - 0.1, smooth: Math.max(2.4, seconds * 0.6), aim: () => close(a, others) });
+    }
+    if (beat.shot === 'wide') { const all = this.everyone(); return this.shoot('wide', { t: start - 0.3, cut: tight, smooth: 1.8, aim: () => group(all) }); }
+    const pair = `two:${[who, to].sort()}`;
+    this.heat = this.key === pair ? Math.min(1, this.heat + 0.25) : 0;
+    const closer = this.heat;
+    return this.shoot(pair, { t: start - 0.12, cut: tight, smooth: this.key === pair ? 2.2 : 1.5, aim: () => two(a, b, closer) });
   }
 
   // seconds: how long the audio is. extra is kept on the cue (audio, mouth shapes).
   push(beat, seconds = 0, extra = {}) {
-    if (beat.do === 'enter') return this.enter(beat.who);
-    if (beat.do === 'exit') return this.exit(beat.who);
-    if (beat.do === 'narrate') { // reacts: how the people already on stage feel
-      if (beat.reacts) this.order.forEach((id) => this.look(id, 0, poseFor(beat.reacts), this.last(id).turn));
-      return this.cue(beat, this.t, seconds, extra, 0.45);
+    if (beat.do === 'enter' || beat.do === 'exit' || beat.do === 'react') return this[beat.do](beat);
+    if (beat.do === 'narrate') { // slowly closing in on whoever the story is about
+      const all = this.everyone();
+      if (all.length) this.shoot('open', { t: this.t - 0.4, smooth: Math.max(4, seconds * 1.5), aim: () => group(all) });
+      return this.cue(beat, this.t, seconds, extra, 0.35);
     }
     const { who } = beat;
-    this.enter(who);
+    if (!this.order.includes(who)) this.enter({ who, near: beat.to });
     let { to } = beat;
     if (!this.order.includes(to) || to === who) to = this.cues.findLast((c) => c.who && c.who !== who && this.order.includes(c.who))?.who || this.order.find((id) => id !== who);
     const turn = to ? this.towards(who, to) : this.last(who).turn;
-    const framing = frame(beat.focus, this.body(who, turn), to && this.body(to, this.towards(to, who)));
-    const now = this.shots.at(-1);
-    let start = this.t + (beat.focus === 'idea' ? 0.65 : beat.last ? 0.6 : 0.12);
-    if (framing.key !== now.key && now.key !== 'all') start = Math.max(start, now.t + HOLD);
-    this.shoot(framing, start - 0.1, seconds + 0.4);
-    this.look(who, start - 0.05, poseFor(beat.mood), turn);
+    let start = this.t + (PAUSE[beat.mood] ?? 0.28) + (hash(beat.text || '') % 9) / 60 + (beat.shot === 'idea' ? 0.55 : beat.last ? 0.45 : 0);
+    if (beat.shot === 'close' || this.tight()) start = Math.max(start, (this.lastCut ?? -9) + HOLD);
+    this.film(beat, start, seconds, who, to);
+    this.look(who, start - 0.1, poseFor(beat.mood), turn);
     for (const id of this.order) {
       if (id === who) continue;
-      this.look(id, start, id === to ? this.last(id).pose : 'neutral', this.towards(id, who));
-      if (id === to && beat.reacts) this.look(id, start + seconds * REACT, poseFor(beat.reacts), this.towards(id, who));
+      // They turn to listen. A big gesture is let go; a feeling stays on the face a little longer.
+      const turned = start + 0.08 + (hash(id) % 5) * 0.05, face = this.last(id).pose;
+      this.look(id, turned, INNER.includes(face) ? face : 'neutral', this.towards(id, who));
+      if (id !== to) this.look(id, turned + 1.1, 'neutral', this.towards(id, who));
+      else if (INNER.includes(poseFor(beat.reacts))) this.look(id, start + Math.max(0.4, seconds * REACT), poseFor(beat.reacts), this.towards(id, who));
+      else this.look(id, start + Math.min(1.2, seconds * REACT), 'neutral', this.towards(id, who));
     }
-    this.cue(beat, start, seconds, extra, 0.22);
+    this.cue(beat, start, seconds, extra, 0.1);
     this.spoke[who] = this.t;
   }
 
@@ -116,25 +186,23 @@ export class Reel {
     this.t = t0 + seconds + gap;
   }
 
-  finish() {
-    this.end = this.t + 1; // when the end card starts to appear
+  finish() { // step back, and let the last line hang in the air
+    const all = this.everyone();
+    this.shoot('end', { t: this.t + 0.35, smooth: 4.5, cut: false, aim: () => (all.length ? group(all) : wide()) });
+    this.end = this.t + 1.5; // when the end card starts to appear
     this.length = this.end + 2.4;
   }
 
   // Everything needed to draw one moment.
   at(t, still) {
     const people = [];
-    for (const [id, { moves, looks }] of Object.entries(this.actors)) {
-      let m = moves[0];
-      for (const n of moves) if (n.t0 <= t) m = n;
-      if (t < m.t0) continue;
-      const k = m.t1 > m.t0 ? Math.min(1, (t - m.t0) / (m.t1 - m.t0)) : 1;
-      const x = m.a + (m.b - m.a) * k;
-      if (x < -165 || x > 1165) continue;
+    for (const [id, { looks }] of Object.entries(this.actors)) {
+      const s = this.step(id, t);
+      if (!s || s.x < -OFF + 5 || s.x > 1000 + OFF - 5) continue;
       let l = looks[0];
       for (const n of looks) if (n.t <= t) l = n;
-      people.push({ id, x, walked: k < 1 ? Math.abs(x - m.a) : 0, walking: k < 1, pose: l.pose, turn: l.turn, since: t - l.t });
+      people.push({ id, ...s, pose: l.pose, turn: l.turn, since: t - l.t });
     }
-    return { people, cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: view(this.shots, t, still) };
+    return { people, cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: this.camera.view(t, still) };
   }
 }

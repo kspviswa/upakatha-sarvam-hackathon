@@ -24,7 +24,7 @@
   import { cast, voiceOf } from './casts/mahabharata/cast.js';
 
   document.head.append(Object.assign(document.createElement('style'), { textContent: FILM_CSS }));
-  const name = (new URLSearchParams(location.search).get('play') || 'half-told').replace(/[^\w-]/g, '');
+  const name = (new URLSearchParams(location.search).get('play') || 'three-finger-tray').replace(/[^\w-]/g, '');
   const script = await (await fetch(`./samples/${name}.json`)).json();
   const sound = async (beat) => {
     const r = await fetch(`./samples/${name}/${clipName(voiceOf(beat.who || 'narrator'), beat)}`);

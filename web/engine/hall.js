@@ -2,8 +2,9 @@
 // variable --wall, so the whole room changes colour with the teacher.
 import { Pen, spline, ellipse } from './ink.js';
 
-export function hall(seed = 7) {
+function paint(seed) {
   const p = new Pen(seed, { wobble: 1.2, line: 5 });
+  p.layer(0.3);
   p.raw('<rect x="-10" y="-10" width="1020" height="640" fill="var(--wall)"/>');
   // painted flowers on the wall
   for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) {
@@ -14,6 +15,7 @@ export function hall(seed = 7) {
     p.raw('</g>');
   }
   // floor
+  p.layer(0);
   const tile = ['#B5382A', '#9C2C20'];
   p.blob(spline([[-20, 520], [-20, 520], [1020, 520], [1020, 520], [1020, 640], [1020, 640], [-20, 640], [-20, 640]], true, 30), tile[0], 5);
   for (let i = -6; i < 7; i++) p.stroke([[500 + i * 88, 524], [500 + i * 112, 570], [500 + i * 140, 630]], 3.4, tile[1], 0.9);
@@ -21,6 +23,7 @@ export function hall(seed = 7) {
   p.blob(spline([[-20, 512], [-20, 512], [1020, 512], [1020, 512], [1020, 528], [1020, 528], [-20, 528], [-20, 528]], true, 30), '#F2B01E', 4);
   for (let x = 14; x < 1000; x += 27) p.flat([[x - 8, 526], [x, 515], [x + 8, 526]], '#B5382A');
   // pillars
+  p.layer(0.1);
   for (const x of [46, 954]) {
     p.blob(spline([[x - 25, 90], [x - 25, 90], [x + 25, 90], [x + 25, 90], [x + 21, 300], [x + 25, 512], [x + 25, 512], [x - 25, 512], [x - 25, 512], [x - 21, 300]], true, 16), '#D9583B', 5);
     for (const y of [190, 280, 370]) {
@@ -39,5 +42,8 @@ export function hall(seed = 7) {
   }
   p.blob(spline([[-20, -20], [-20, -20], [1020, -20], [1020, -20], [1020, 26], [1020, 26], [-20, 26], [-20, 26]], true, 30), '#F2B01E', 5);
   for (let x = 10; x < 1000; x += 24) p.flat([[x, 22], [x + 9, 7], [x + 18, 22]], '#B5382A');
-  return `<svg class="hall" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${p}</svg>`;
+  return p;
 }
+
+export const hall = (seed = 7) => `<svg class="hall" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${paint(seed)}</svg>`;
+hall.layers = () => paint(7).sheets('hall');
