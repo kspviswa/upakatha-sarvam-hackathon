@@ -11,7 +11,8 @@ moves with them. At any point the user can pause and ask a question.
 
 Two layers, and they never mix:
 
-1. **The film.** Written once by 105B, then **locked**. Nothing the user asks changes a line of it.
+1. **The film.** Planned, then written once by 105B, then **locked**. Every topic gets its own story, and the story
+   directs the camera. Nothing the user asks changes a line of it.
 2. **The pop-up.** Pausing freezes and dims the scene. One of five gurus pops up in front, facing the user, and
    answers live. Resuming closes the pop-up, and the film carries on.
 
@@ -28,7 +29,7 @@ pauses: "Can't it just have a bigger memory?" Drona pops up and answers. Resume.
 | Path | State |
 |---|---|
 | `web/engine/ink.js` | Done. Hand-inked drawing kit (`Pen`): seeded, deterministic |
-| `web/engine/rig.js` | Works, **front-facing only**. `draw(look, pose)` returns an SVG string. Needs `turn` |
+| `web/engine/rig.js` | Done. `draw(look, pose, { turn })` returns an SVG string. Front view and both turned views |
 | `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)`. Used by both layers |
 | `web/engine/moods.js` | Done. mood -> pose |
 | `web/engine/hall.js` | Done. One place. Three more needed |
@@ -48,25 +49,32 @@ after it arrives.
 
 ```
 {"title":"The Half-Told Secret","place":"garden","cast":["abhimanyu","krishna","subhadra","balarama"],"open":["abhimanyu"]}
+{"do":"narrate","text":"In the palace garden, one boy has been sulking since breakfast."}
 {"do":"enter","who":"krishna"}
-{"do":"say","who":"abhimanyu","to":"krishna","mood":"sad","text":"Uncle, why do I know only half the chakravyuha?"}
+{"do":"say","who":"abhimanyu","to":"krishna","mood":"sad","focus":"speaker","reacts":"curious","text":"Uncle, why do I know only half the chakravyuha?"}
 {"do":"enter","who":"subhadra"}
-{"do":"say","who":"subhadra","to":"abhimanyu","mood":"confused","text":"Because I fell asleep while your father was explaining it!"}
-{"do":"say","who":"krishna","to":"abhimanyu","mood":"happy","text":"So the message was cut off halfway. An AI chat has the same trouble."}
-{"do":"say","who":"abhimanyu","to":"krishna","mood":"curious","text":"It falls asleep?"}
-{"do":"say","who":"krishna","to":"abhimanyu","mood":"explain","text":"It can hold only so many words at once. When new ones come in, the oldest fall out."}
+{"do":"say","who":"subhadra","to":"abhimanyu","mood":"confused","focus":"listener","reacts":"angry","text":"Because... I fell asleep while your father was explaining it!"}
+{"do":"say","who":"krishna","to":"abhimanyu","mood":"happy","focus":"both","reacts":"confused","text":"So the message was cut off halfway. An AI chat has the same trouble."}
+{"do":"say","who":"abhimanyu","to":"krishna","mood":"curious","focus":"both","reacts":"happy","text":"It falls asleep?"}
+{"do":"say","who":"krishna","to":"abhimanyu","mood":"explain","focus":"idea","reacts":"curious","text":"It can hold only so many words at once. When new ones come in, the oldest fall out."}
 {"do":"enter","who":"balarama"}
-{"do":"say","who":"balarama","to":"krishna","mood":"angry","text":"Then why not just tell it everything again?"}
-{"do":"say","who":"krishna","to":"balarama","mood":"sly","text":"That is exactly what people do, brother. They write it a short summary."}
+{"do":"say","who":"balarama","to":"krishna","mood":"angry","focus":"all","reacts":"neutral","text":"Then why not just tell it everything again?"}
+{"do":"say","who":"krishna","to":"balarama","mood":"sly","focus":"both","reacts":"confused","text":"That is exactly what people do, brother. They write it a short summary."}
 {"do":"exit","who":"balarama"}
 ```
 
+- `mood`: how the line is said. It sets the speaker's face and the voice.
+- `focus`: whose face the audience should be watching. See Camera.
+- `reacts`: the listener's mood while they hear it. It sets the listener's face.
+- `narrate`: one opening line, over the empty or opening scene. The characters get the last word, never the narrator.
+
 Save that as `web/samples/half-told.json` (an array) and build the whole film engine against it. No API needed.
 
-The model decides **who, where, what and mood**. It never writes animation, camera moves or code.
+The model decides **who, where, what, mood and whose face matters**. It never writes animation, framing or code.
 
 `script.js` repairs bad scripts instead of failing. A film must always play:
-- Unknown character: drop the beat. Unknown place: use the hall. Unknown mood: `explain`.
+- Ids in any case. Unknown character: drop the beat. Unknown place: use the hall. Unknown mood: `explain`.
+- Unknown `focus`: `both`. A second `idea`: `speaker`. No `reacts`: `neutral`. A `narrate` after the first line: drop it.
 - Someone speaks while off stage: insert an `enter` first.
 - No `to`: aim at the last other speaker.
 - More than three on stage: the one silent longest exits.
@@ -80,16 +88,29 @@ crown slightly. Draw both directions. Don't mirror the finished picture, or sash
 sides. The gesturing hand should be on the side of the person being addressed. Front view must stay as it is now,
 because the pop-up uses it.
 
+**Faces.** Six original poses plus `sad`, `afraid` and `angry`, so strong feelings don't share the thinking pose.
+
 **Stage (`stage.js`).** Up to three characters, spread evenly. Speakers turn to `to`, and everyone else turns to the
 speaker. Nobody faces front in the film. Walking is a slide with a bobbing step, about one second, facing the way
 they walk. Poses still snap. Don't tween between them.
 
-**Camera (`camera.js`).** Rules, not model output. Pure function: beat in, framing out, so it can be tested.
-- Opening, `enter` and `exit`: wide.
-- Ordinary lines: the speaker and the person addressed.
-- Strong moods (`angry`, `warning`, `fear`, `sad`, `whisper`): close-up on the speaker.
-- Never cut in the middle of a line. Hold each framing for at least two seconds. A slow push-in is fine.
-- With reduced motion on, cut instead of moving.
+**Camera (`camera.js`).** The story directs it, and code films it. The model's `focus` says whose face matters, and
+code turns that into framing, movement and timing. Pure function: beat in, framing out, so it can be tested.
+
+| `focus` | On screen |
+|---|---|
+| `both` | The speaker and the person addressed |
+| `speaker` | Close on the speaker, for strong feeling |
+| `listener` | Close on the silent listener as the words land |
+| `all` | The whole place, for arrivals, loneliness or everyone together |
+| `idea` | A slow push in on the speaker. Once per film, on the line where the idea becomes clear |
+
+- Opening, `narrate`, `enter` and `exit`: wide.
+- Never cut in the middle of a line. Hold each framing for at least two seconds.
+- Every held shot drifts very slightly, so nothing looks frozen. A short silence before the `idea` line and the last line.
+- With reduced motion on, cut instead of moving, and don't drift.
+
+**Voice follows mood.** Bulbul takes pace and loudness, so sad is slower and softer, anger louder and faster.
 
 **Places.** Hall (done), garden, riverbank, war camp. Drawn with `Pen`, same floor line, one file each in `web/engine/places/`.
 
@@ -122,7 +143,13 @@ the interrupted line from its beginning, then carries on.
 
 `server/prompt.mjs` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
-Basic story prompt must ask for: someone who wants something, the idea turning up through what happens and not
+**A story takes two calls.** `sarvam-105b` plans it, then `sarvam-105b-conversations` writes the script from the plan.
+In tests, one call was fast but gave muddled ideas and the same cast every time. The plan says: how the tech really
+works, what beginners get wrong, an everyday situation in the epic's world that works by the same steps, who is in it
+and what they want, how each feeling changes, how the wrong idea fails, the plain sentence that makes it clear, and the
+twist. Planning takes 11 to 16 seconds, so the title card must make the wait pleasant and honest.
+
+The story prompt must ask for: someone who wants something, the idea turning up through what happens and not
 through a lecture, one plain statement of the idea in the second half, humour from character, and an ending with a
 turn. 12 to 15 spoken lines, each under 160 characters, two to four characters, one or two entrances.
 
@@ -170,12 +197,12 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 
 1. **Real key.** `npm run check` passes. Fix `server/sarvam.mjs` if a real response differs from the mock.
 2. **Voices.** `npm run voices`, listen, update `cast.js`. Include voices for Subhadra and Balarama.
-3. **Head turns**, then Subhadra and Balarama. Add turned views to the pose sheet.
+3. **Head turns and new faces**, then Subhadra and Balarama. Add turned views to the pose sheet.
 4. **Film from the sample file:** stage, walking, camera, pause and resume, with real voices.
    *Done when `half-told.json` plays from title to end and feels like a scene.*
 5. **Written stories:** `/api/story`, `script.js`, and `npm run stories`, which writes scripts for ten topics to
-   `tmp/stories/` as readable text. Read them and fix the prompt before touching the interface. Try both
-   `sarvam-105b` and `sarvam-105b-conversations`, and keep whichever writes better scenes.
+   `tmp/stories/` as readable text. Read them and fix the prompt before touching the interface. Endings are the
+   weakest part so far.
    Topics: why AI chats forget, one-time passwords, APIs, the cloud, encryption, caching, AI making things up,
    AI agents, how search finds things, why apps need updates.
 6. **`web/index.html`:** topic, language, optional line about you, then the film.
