@@ -121,6 +121,13 @@ function backProps(p, ch) {
     p.stroke([[332, 262], [326, 366], [318, 470]], 2.6, INK, 0.9);
     [[352, 296], [364, 366], [342, 440]].forEach(([x, y], i) => p.blob(ellipse(x, y, 7, 6), i === 1 ? ch.accent : ch.metal, 2.6));
   }
+  if (ch.back === 'plough') { // carried upright behind the shoulder, blade at the top
+    p.blob(tube([[326, 500], [338, 400], [350, 290], [352, 196]], 7.5, 7), '#A8623A', 4.4);
+    p.blob(tube([[322, 262], [350, 254], [380, 250]], 6, 5), '#C2582E', 4);
+    p.blob(spline([[338, 214], [338, 214], [366, 214], [366, 214], [372, 176], [398, 140], [410, 116], [410, 116], [368, 126], [342, 160]], true, 6), '#C9D2DC', 4.4);
+    p.stroke([[352, 204], [360, 168], [392, 132]], 3, '#8492A3', 0.3);
+    [226, 278].forEach((y) => p.blob(ellipse(351, y, 10, 5), ch.metal, 2.8));
+  }
   if (ch.back === 'quiver') {
     const Q = (u, v) => [292 + u * 0.88 + v * 0.47, 330 - u * 0.47 * -1 * 0 + v * -0.88 + u * 0.47];
     for (const u of [-10, 0, 10]) {
@@ -219,6 +226,7 @@ function ears(p, ch, sides = [-1, 1]) {
   for (const s of sides) {
     p.blob(ellipse(HX + s * 99, 222, 14, 18, s * 0.2), ch.skin, 4.6);
     p.stroke([[HX + s * 101, 212], [HX + s * 106, 221], [HX + s * 100, 230]], 2.6, INK, 0.3);
+    if (ch.earrings === 'one' && s > 0) continue;
     p.blob(ellipse(HX + s * 103, 247, 8.5, 9), ch.metal, 3.2);
     p.dot(HX + s * 103, 247, 3.2, ch.accent);
     if (ch.earDrop) p.blob(spline([[HX + s * 103, 256], [HX + s * 103 - 8, 270], [HX + s * 103, 277], [HX + s * 103 + 8, 270]], true, 4), ch.metal, 3);
@@ -391,6 +399,17 @@ function crown(p, ch) {
     const b = bandShape(146, 15); p.blob(b, m, 4.2);
     p.blob(spline([[HX, 116], [HX - 15, 138], [HX, 156], [HX + 15, 138]], true, 5), a, 3.6);
     p.dot(HX - 4, 134, 3.4, '#FFFDF6');
+  } else if (ch.crown === 'bun') { // hair tied up, with a string of jasmine
+    p.blob(ellipse(HX, 88, 47, 38), ch.hair, 5);
+    [[-26, 92, -14, 62, 14, 58], [-20, 108, 2, 82, 32, 80]].forEach(([a, b, c, d, e, g]) => p.stroke([[HX + a, b], [HX + c, d], [HX + e, g]], 3, ch.hairShine, 0.2));
+    for (let i = -4; i <= 4; i++) {
+      const x = HX + i * 13, y = 122 - Math.cos(i * 0.36) * 8 + Math.abs(i) * 1.2;
+      p.blob([0, 1, 2, 3, 4].map((k) => ellipse(x + Math.cos(k * 1.257 + i) * 5, y + Math.sin(k * 1.257 + i) * 5, 4.6, 4.6)), '#FFFDF6', 2.2);
+      p.dot(x, y, 2.4, '#F8D774');
+    }
+    p.stroke([[HX, 138], [HX, 158]], 4, m, 0.9);
+    p.blob(ellipse(HX, 164, 8, 9), m, 3);
+    p.dot(HX, 164, 3.8, a);
   } else if (ch.crown === 'tikka') {
     p.stroke([[HX - 74, 142], [HX - 34, 140], [HX, 150], [HX + 34, 140], [HX + 74, 142]], 6, m, 0.8);
     for (let i = -6; i <= 6; i++) p.dot(HX + i * 11.5, 142 - Math.cos(i * 0.5) * 0 + (Math.abs(i) < 2 ? 5 - Math.abs(i) * 3 : 0), 3, '#FFFDF6');

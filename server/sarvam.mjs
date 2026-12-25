@@ -93,16 +93,24 @@ async function* sse(stream) {
   }
 }
 
+// How each mood is spoken: speed and loudness.
+const DELIVERY = {
+  sad: [0.88, 0.85], fear: [1.1, 0.95], angry: [1.1, 1.35], warning: [0.95, 1.2], whisper: [0.9, 0.65],
+  happy: [1.06, 1.1], sly: [0.94, 1], explain: [0.97, 1], confused: [0.96, 0.95],
+};
+
 // An optional local file can turn a mood into markup for expressive voice models.
 const local = await import('./local/voice-tags.mjs').catch(() => null);
 
 export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' }, key, opt) {
   const expressive = !MODELS.voice.endsWith('flash') && local;
+  const [pace, loudness] = DELIVERY[mood] || [1, 1];
   const res = await call('/text-to-speech', {
     model: MODELS.voice,
     text: expressive ? local.tag(text, mood) : text,
     language_code: language,
     speaker: voice,
+    ...(expressive ? {} : { pace, loudness }),
     output_audio_codec: 'mp3',
   }, key, opt);
   return Buffer.from((await res.json()).audios[0], 'base64');

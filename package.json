@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "node --env-file-if-exists=.env scripts/check.mjs",
+    "film": "node --env-file-if-exists=.env scripts/film.mjs",
     "voices": "node --env-file-if-exists=.env scripts/voices.mjs",
     "bundle": "node scripts/bundle.mjs"
   }

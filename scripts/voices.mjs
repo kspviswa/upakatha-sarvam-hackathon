@@ -9,7 +9,7 @@ const LINES = {
   ta: ['explain', 'கவனமாகக் கேள். Server காத்திருக்கும், கேட்டால் மட்டுமே பதில் சொல்லும்.'],
   kn: ['explain', 'ಗಮನವಿಟ್ಟು ಕೇಳು. Server ಕಾಯುತ್ತದೆ, ಕೇಳಿದಾಗ ಮಾತ್ರ ಉತ್ತರಿಸುತ್ತದೆ.'],
 };
-const all = { ...cast.teachers, ...cast.seekers };
+const all = { ...cast.teachers, ...cast.seekers, ...cast.others, narrator: cast.narrator };
 const [who, langs] = process.argv.slice(2);
 fs.mkdirSync('tmp/voices', { recursive: true });
 for (const id of who && who !== 'all' ? who.split(',') : Object.keys(all)) {

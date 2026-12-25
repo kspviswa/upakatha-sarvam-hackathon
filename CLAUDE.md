@@ -32,12 +32,16 @@ pauses: "Can't it just have a bigger memory?" Drona pops up and answers. Resume.
 | `web/engine/rig.js` | Done. `draw(look, pose, { turn })` returns an SVG string. Front view and both turned views |
 | `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)`. Used by both layers |
 | `web/engine/moods.js` | Done. mood -> pose |
-| `web/engine/hall.js` | Done. One place. Three more needed |
-| `web/casts/mahabharata/` | Eight characters. Subhadra and Balarama needed |
+| `web/engine/hall.js`, `web/engine/places/garden.js` | Done. Two places. Riverbank and war camp needed |
+| `web/engine/stage.js` | Done. `Reel`: turns beats into who is where, facing whom, at any moment. Pure |
+| `web/engine/camera.js` | Done. `focus` in, framing and movement out. Pure |
+| `web/engine/film.js`, `web/film.html` | Done for saved scripts: draws the reel, plays voices, pauses and resumes. Needs live scripts |
+| `scripts/film.mjs` | `npm run film -- half-told` records the voices for a saved script |
+| `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
 | `server/sarvam.mjs` | Written, tested only against a mock: `route` (Prism), `answer` (105B), `speak` (Bulbul) |
 | `server/prompt.mjs`, `server/index.mjs` | Written for the old question-only design. Need the story endpoint |
-| `web/engine/script.js`, `stage.js`, `camera.js`, `film.js`, `web/popup.js`, `web/index.html` | **To build** |
+| `web/engine/script.js`, `web/popup.js`, `web/index.html` | **To build** |
 
 Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls), `npm run voices -- drona,shakuni ta`,
 `npm run bundle`. Node 22.9+. No dependencies and no build step: keep it that way unless there is a strong reason.
@@ -49,7 +53,7 @@ after it arrives.
 
 ```
 {"title":"The Half-Told Secret","place":"garden","cast":["abhimanyu","krishna","subhadra","balarama"],"open":["abhimanyu"]}
-{"do":"narrate","text":"In the palace garden, one boy has been sulking since breakfast."}
+{"do":"narrate","reacts":"sad","text":"In the palace garden, one boy has been sulking since breakfast."}
 {"do":"enter","who":"krishna"}
 {"do":"say","who":"abhimanyu","to":"krishna","mood":"sad","focus":"speaker","reacts":"curious","text":"Uncle, why do I know only half the chakravyuha?"}
 {"do":"enter","who":"subhadra"}
@@ -65,7 +69,8 @@ after it arrives.
 
 - `mood`: how the line is said. It sets the speaker's face and the voice.
 - `focus`: whose face the audience should be watching. See Camera.
-- `reacts`: the listener's mood while they hear it. It sets the listener's face.
+- `reacts`: the listener's mood while they hear it. It sets the listener's face, partway through the line. On a
+  `narrate`, it is the mood of whoever is already on stage.
 - `narrate`: one opening line, over the empty or opening scene. The characters get the last word, never the narrator.
 
 Save that as `web/samples/half-told.json` (an array) and build the whole film engine against it. No API needed.

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { route, answer, speak, LANGUAGES } from './sarvam.mjs';
 import { buildPrompt } from './prompt.mjs';
-import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
+import { cast, ANGLES, teacherFor, voiceOf } from '../web/casts/mahabharata/cast.js';
 
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.json': 'application/json' };
@@ -41,9 +41,9 @@ const api = {
     res.end();
   },
   async speak(req, res, b, opt) {
-    const who = cast.teachers[b.who] || cast.seekers[b.who];
-    if (!who) return json(res, 400, { error: 'Unknown speaker' });
-    const mp3 = await speak({ text: String(b.text || '').slice(0, 500), mood: b.mood, voice: who.voice, language: LANGUAGES[b.language] || 'en-IN' }, pickKey(req), opt);
+    const voice = voiceOf(String(b.who));
+    if (!voice) return json(res, 400, { error: 'Unknown speaker' });
+    const mp3 = await speak({ text: String(b.text || '').slice(0, 500), mood: b.mood, voice, language: LANGUAGES[b.language] || 'en-IN' }, pickKey(req), opt);
     res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }).end(mp3);
   },
 };

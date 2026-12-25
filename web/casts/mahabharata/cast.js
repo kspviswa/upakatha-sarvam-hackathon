@@ -12,7 +12,6 @@ export const ANGLES = {
 };
 
 // Voices were chosen by ear, in English. Hindi, Tamil and Kannada still need a listen: `npm run voices`.
-// Chosen for the two characters still to be drawn: subhadra shalini_en_companion, balarama ratan_hi_sports.
 export const cast = {
   id: 'mahabharata',
   teachers: {
@@ -27,7 +26,15 @@ export const cast = {
     arjuna: { level: 'practitioner', voice: 'ojas_en_social', manner: 'Focused. Wants to use it properly.' },
     draupadi: { level: 'challenger', voice: 'aditi_en_stories', manner: 'Asks the question everyone else is avoiding.' },
   },
+  // In the films, but not in the pop-up.
+  others: {
+    subhadra: { voice: 'shalini_en_companion', manner: 'Warm, quick, will not be talked down to.' },
+    balarama: { voice: 'ratan_hi_sports', manner: 'Strong, blunt, quick to anger and quick to forgive.' },
+  },
+  narrator: { voice: 'sarang_en_narration' },
   looks,
 };
+
+export const voiceOf = (id) => (id === 'narrator' ? cast.narrator : cast.teachers[id] || cast.seekers[id] || cast.others[id])?.voice;
 
 export const teacherFor = (angle) => Object.keys(cast.teachers).find((id) => cast.teachers[id].angle === angle);

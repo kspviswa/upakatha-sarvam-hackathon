@@ -1,0 +1,219 @@
+// film.js: plays a script. The reel (stage.js) says what every moment looks like; this file
+// draws that moment, plays the voices, and keeps the clock. Pausing stops the clock.
+import { draw } from './rig.js';
+import { hash, rng } from './ink.js';
+import { audio } from './player.js';
+import { Reel } from './stage.js';
+import { FLOOR, WORLD } from './camera.js';
+import { hall } from './hall.js';
+import { garden } from './places/garden.js';
+
+const PLACES = { hall, garden };
+const BOX = 290; // drawn width of a character at size 1
+const STEP = 0.07; // seconds between mouth shapes
+
+// Mouth shapes from the sound itself, measured against the loudest part of the line.
+function mouthsOf(buffer) {
+  const d = buffer.getChannelData(0), n = Math.floor(buffer.sampleRate * STEP), rms = [];
+  for (let i = 0; i < d.length; i += n) {
+    let s = 0;
+    for (let j = i; j < Math.min(i + n, d.length); j++) s += d[j] * d[j];
+    rms.push(Math.sqrt(s / n));
+  }
+  const top = Math.max(...rms, 0.01);
+  return rms.map((v) => (v < top * 0.1 ? 0 : v < top * 0.32 ? 1 : v < top * 0.62 ? 2 : 3));
+}
+
+// No audio for this line: mime it at a natural speed.
+function mimed(text) {
+  const r = rng(hash(text)), mouths = [];
+  for (const word of text.split(/\s+/)) {
+    for (let i = 0; i < Math.max(2, Math.round(word.length / 2)); i++) mouths.push(1 + Math.floor(r() * 3));
+    for (let i = 0; i < (/[.,?!…]$/.test(word) ? 4 : 1); i++) mouths.push(0);
+  }
+  return { mouths, seconds: mouths.length * STEP };
+}
+
+const make = (cls, parent, html = '') => {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  parent.append(el);
+  return el;
+};
+
+export class Film {
+  // looks: how characters are drawn. sound(beat) resolves to an ArrayBuffer, or null for silence.
+  constructor(el, { script, looks, sound }) {
+    this.el = el;
+    [this.head, ...this.beats] = script;
+    this.looks = looks;
+    this.sound = sound;
+    this.state = 'loading';
+    this.time = 0;
+    this.playing = [];
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.classList.add('film');
+    el.innerHTML = '';
+    this.world = make('world', el, (PLACES[this.head.place] || hall)());
+    this.say = make('say', el, '<b></b><span></span><i></i>');
+    this.card = make('card', el, '<small>A new story</small><h2></h2><p></p>');
+    this.card.querySelector('h2').textContent = this.head.title;
+    this.card.querySelector('p').textContent = this.head.topic || '';
+    this.over = make('card end', el, '<h2>The end</h2>');
+    this.puppets = {};
+    this.reel = new Reel({ open: this.head.open, sizes: Object.fromEntries(Object.values(looks).map((l) => [l.id, l.size || 1])) });
+    this.render(0);
+    this.ready = this.load();
+  }
+
+  set(state) {
+    this.state = state;
+    this.el.dataset.state = state;
+    this.el.dispatchEvent(new CustomEvent('state', { detail: state }));
+  }
+
+  async load() {
+    const clips = this.beats.map((b) => (b.text ? this.clip(b) : null));
+    for (const [i, beat] of this.beats.entries()) {
+      const c = await clips[i];
+      this.reel.push({ ...beat, last: i === this.beats.length - 1 }, c?.seconds, c || {});
+    }
+    this.reel.finish();
+    this.set('ready');
+  }
+
+  async clip(beat) {
+    try {
+      const data = await this.sound(beat);
+      const buffer = await new Promise((ok, no) => { audio().decodeAudioData(data, ok, no); });
+      return { buffer, seconds: buffer.duration, mouths: mouthsOf(buffer) };
+    } catch { return mimed(beat.text); }
+  }
+
+  async play() {
+    await this.ready;
+    if (this.state === 'playing') return;
+    if (this.state === 'ended') this.time = 0;
+    // a line that was interrupted starts again from its first word
+    const cut = this.reel.cues.find((c) => this.time > c.t0 && this.time < c.t1);
+    if (cut) this.time = cut.t0 - 0.08;
+    const c = audio();
+    await c.resume();
+    this.zero = c.currentTime + 0.06 - this.time;
+    for (const cue of this.reel.cues) {
+      if (!cue.buffer || cue.t0 < this.time) continue;
+      const s = c.createBufferSource();
+      s.buffer = cue.buffer;
+      s.connect(c.destination);
+      s.start(this.zero + cue.t0);
+      this.playing.push(s);
+    }
+    this.set('playing');
+    const tick = () => {
+      if (this.state !== 'playing') return;
+      this.time = Math.max(this.time, c.currentTime - this.zero);
+      this.render(this.time);
+      if (this.time >= this.reel.length) { this.hush(); this.set('ended'); } else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  hush() { this.playing.forEach((s) => { try { s.stop(); } catch { /* already over */ } }); this.playing = []; }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.hush();
+    this.set('paused');
+  }
+
+  toggle() { return this.state === 'playing' ? this.pause() : this.play(); }
+
+  // Draws one moment. Nothing here depends on what was drawn before.
+  render(t) {
+    const { people, cue, view } = this.reel.at(t, this.still);
+    const W = this.el.clientWidth || WORLD[0], k = W / view.w;
+    this.world.style.transform = `translate(${-(view.cx - view.w / 2) * k}px, ${-(view.cy - view.h / 2) * k}px) scale(${k})`;
+    const here = new Set(people.map((a) => a.id));
+    for (const [id, p] of Object.entries(this.puppets)) p.el.style.display = here.has(id) ? '' : 'none';
+    for (const a of people) this.pose(a, t, cue);
+    this.caption(cue, view, k, people, W);
+    const out = this.reel.end ? (t - this.reel.end) / 0.9 : 0;
+    this.card.style.opacity = Math.max(0, Math.min(1, (2.5 - t) / 0.6));
+    this.card.style.visibility = t < 2.5 ? '' : 'hidden';
+    this.over.style.opacity = Math.max(0, Math.min(1, out));
+    this.over.style.visibility = out > 0 ? '' : 'hidden';
+  }
+
+  pose(a, t, cue) {
+    const look = this.looks[a.id], w = BOX * (look.size || 1), h = (w * 560) / 420;
+    const p = (this.puppets[a.id] ??= { el: make('puppet', this.world) });
+    const key = `${a.pose}/${a.turn}`;
+    if (p.key !== key) {
+      p.key = key;
+      p.el.innerHTML = draw(look, a.pose, { turn: a.turn });
+      p.el.style.width = `${w}px`;
+      p.el.style.height = `${h}px`;
+      p.mouths = [...p.el.querySelectorAll('.m')];
+      p.open = p.el.querySelector('.eyes-open');
+      p.shut = p.el.querySelector('.eyes-shut');
+      p.breath = p.el.querySelector('.breath');
+      p.mouth = 0;
+      p.lids = false;
+    }
+    const talking = cue?.who === a.id && t < cue.t1;
+    const mouth = talking ? cue.mouths[Math.floor((t - cue.t0) / STEP)] || 0 : 0;
+    if (mouth !== p.mouth) { p.mouth = mouth; p.mouths.forEach((m, i) => { m.style.display = i === mouth ? '' : 'none'; }); }
+    if (p.open) { // happy eyes are already shut
+      const n = hash(a.id), lids = (t + (n % 37) / 10) % (2.7 + (n % 13) / 8) < 0.12;
+      if (lids !== p.lids) { p.lids = lids; p.open.style.display = lids ? 'none' : ''; p.shut.style.display = lids ? '' : 'none'; }
+    }
+    let y = 0, tilt = 0, sx = 1, sy = 1;
+    if (!this.still) {
+      if (a.walking) { const s = (a.walked / 62) * Math.PI; y = -Math.abs(Math.sin(s)) * 13; tilt = Math.sin(s) * 2.6; }
+      if (a.since < 0.3 && t > 0.3) { const q = 1 - a.since / 0.3, b = q * q * Math.cos(a.since * 14); sx = 1 + 0.06 * b; sy = 1 - 0.07 * b; } // snap into the pose
+      if (talking) { y -= mouth * 1.3; tilt += Math.sin((t - cue.t0) * 3.1) * 0.9; }
+      const br = Math.sin(t * 1.85 + (hash(a.id) % 7));
+      p.breath.style.transform = `scale(${1 + br * 0.003}, ${1 - br * 0.006})`;
+    }
+    const foot = (552 / 560) * h; // where the soles are inside the drawing
+    p.el.style.transform = `translate(${a.x - w / 2}px, ${FLOOR - foot + y}px) rotate(${tilt}deg) scale(${sx}, ${sy})`;
+  }
+
+  caption(cue, view, k, people, W) {
+    this.say.classList.toggle('on', !!cue);
+    if (!cue) return;
+    if (this.shown !== cue) {
+      this.shown = cue;
+      this.say.classList.toggle('narrator', !cue.who);
+      this.say.children[0].textContent = cue.who ? this.looks[cue.who].name : '';
+      this.say.children[1].textContent = cue.text;
+    }
+    const who = people.find((a) => a.id === cue.who);
+    if (!who) return;
+    // the tail points at the speaker, or towards the edge they are standing beyond
+    const at = (who.x - view.cx + view.w / 2) * k - (this.say.offsetLeft - this.say.offsetWidth / 2);
+    this.say.children[2].style.left = `${Math.max(34, Math.min(this.say.offsetWidth - 34, at))}px`;
+  }
+}
+
+export const FILM_CSS = `
+.film{position:relative;aspect-ratio:${WORLD[0]}/${WORLD[1]};overflow:hidden;background:#2B1A10;--wall:#3F8F5B;user-select:none}
+.film .world{position:absolute;left:0;top:0;width:${WORLD[0]}px;height:${WORLD[1]}px;transform-origin:0 0}
+.film .world>svg{position:absolute;inset:0;width:100%;height:100%}
+.film .puppet{position:absolute;left:0;top:0;transform-origin:50% 98.5%}
+.film .puppet svg{display:block;width:100%;height:100%;overflow:visible}
+.film .breath{transform-box:fill-box;transform-origin:50% 100%}
+.film .say{position:absolute;left:50%;bottom:3.6%;transform:translateX(-50%);width:max-content;max-width:80%;box-sizing:border-box;visibility:hidden;
+  background:#FFFDF6;color:#2B1A10;border:.22em solid #2B1A10;border-radius:1em 1.15em .95em 1.1em;padding:.42em 1em .5em;font-weight:600;line-height:1.28;font-size:clamp(13px,2.5cqw,30px);text-wrap:balance;text-align:center}
+.film .say.on{visibility:visible}
+.film .say b{display:block;color:#B5382A;font-weight:800;font-size:.76em}
+.film .say i{position:absolute;top:-.62em;width:.95em;height:.95em;margin-left:-.5em;background:#FFFDF6;border:solid #2B1A10;border-width:.22em 0 0 .22em;transform:rotate(45deg)}
+.film .say.narrator{background:#2B1A10;color:#FFF3D6;border-color:#F2B01E;font-style:italic;font-weight:500}
+.film .say.narrator b,.film .say.narrator i{display:none}
+.film .card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#8E1F17;color:#FFF3D6;
+  box-shadow:inset 0 0 0 .9cqw #F2B01E,inset 0 0 0 1.3cqw #2B1A10}
+.film .card h2{margin:.1em .6em;font-size:7.4cqw;line-height:1.05;font-weight:800;text-wrap:balance}
+.film .card small{font-size:2.3cqw;font-weight:600;color:#F2B01E}
+.film .card p{margin:.5em 1em 0;font-size:2.6cqw}
+`;

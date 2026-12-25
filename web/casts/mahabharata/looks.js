@@ -33,7 +33,7 @@ export const looks = {
     moustache: 'thin', eye: { up: 13, dn: 10, r: 10 }, earDrop: true,
   },
   abhimanyu: {
-    id: 'abhimanyu', name: 'Abhimanyu', skin: '#E8B07A', hair: '#2A1A12', hairShine: '#7A5540', build: 'slim',
+    id: 'abhimanyu', name: 'Abhimanyu', size: 0.86, skin: '#E8B07A', hair: '#2A1A12', hairShine: '#7A5540', build: 'slim',
     crown: 'band', metal: GOLD, accent: '#D13A2C',
     cloth: '#D13A2C', clothLine: '#8E1F17', border: GOLD, armor: '#F0A53A', armorLine: '#B9680F',
     eye: { w: 21, up: 19, dn: 14, r: 13.5, wing: 4 }, browW: 6, browY: -5,
@@ -44,8 +44,20 @@ export const looks = {
     cloth: '#1F7A4D', clothLine: '#0F4A2D', border: GOLD, armor: '#E0A028', armorLine: '#9C640C', moustache: 'thin', back: 'bow',
     eye: { up: 14, dn: 10, r: 10.5, wing: 9 },
   },
+  subhadra: {
+    id: 'subhadra', name: 'Subhadra', size: 0.96, skin: '#EDBE8C', hair: '#2A1712', hairShine: '#7A4A38', parting: true, build: 'slim',
+    crown: 'bun', metal: GOLD, accent: '#D13A2C', mark: 'bindi', bangles: 3,
+    cloth: '#F8B823', clothLine: '#C98510', border: '#C8202F', torso: '#C8202F', sleeve: '#C8202F', sash: '#F8B823', sashEdge: '#C8202F', necklace: true,
+    eye: { w: 23, up: 17, dn: 12, r: 12, wing: 7, lash: true }, browW: 5.2, earDrop: true,
+  },
+  balarama: {
+    id: 'balarama', name: 'Balarama', skin: '#F6DCC0', blush: '#F0957A', hair: '#2A1A12', hairShine: '#7A5540', locks: 'long',
+    crown: 'round', metal: GOLD, crownLine: GOLD_LINE, accent: '#1F5FB0', mark: 'tilak', earrings: 'one',
+    cloth: '#2467B8', clothLine: '#123F78', border: GOLD, sash: '#4B93DB', sashEdge: GOLD, necklace: true, back: 'plough',
+    eye: { up: 13, dn: 10, r: 10.5, wing: 6 }, browW: 9.5, earDrop: true,
+  },
   draupadi: {
-    id: 'draupadi', name: 'Draupadi', skin: '#B9764A', hair: '#1A1412', hairShine: '#54433B', locks: 'flow', parting: true, build: 'slim',
+    id: 'draupadi', name: 'Draupadi', size: 0.96, skin: '#B9764A', hair: '#1A1412', hairShine: '#54433B', locks: 'flow', parting: true, build: 'slim',
     crown: 'tikka', metal: GOLD, accent: '#E2497F', mark: 'bindi', nosering: true, bangles: 3,
     cloth: '#E2497F', clothLine: '#9C2550', border: GOLD, torso: '#7A1F4B', sleeve: '#7A1F4B', sash: '#E2497F', sashEdge: GOLD, necklace: true,
     eye: { w: 23, up: 16, dn: 11, r: 11.5, wing: 9, lash: true }, browW: 5.4, earDrop: true,

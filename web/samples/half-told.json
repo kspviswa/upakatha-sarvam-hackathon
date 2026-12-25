@@ -1,0 +1,15 @@
+[
+{"title":"The Half-Told Secret","topic":"Why do AI chats forget things?","place":"garden","cast":["abhimanyu","krishna","subhadra"],"open":["abhimanyu"]},
+{"do":"narrate","reacts":"sad","text":"In the palace garden, one boy has been sulking since breakfast."},
+{"do":"enter","who":"krishna"},
+{"do":"say","who":"abhimanyu","to":"krishna","mood":"sad","focus":"speaker","reacts":"curious","text":"Uncle, why do I know only half the chakravyuha?"},
+{"do":"enter","who":"subhadra"},
+{"do":"say","who":"subhadra","to":"abhimanyu","mood":"confused","focus":"listener","reacts":"angry","text":"Because... I fell asleep while your father was explaining it."},
+{"do":"say","who":"abhimanyu","to":"subhadra","mood":"angry","focus":"speaker","reacts":"fear","text":"You fell ASLEEP?"},
+{"do":"say","who":"krishna","to":"abhimanyu","mood":"happy","focus":"both","reacts":"confused","text":"So the message got cut off halfway! An AI chat has the same trouble."},
+{"do":"say","who":"abhimanyu","to":"krishna","mood":"curious","focus":"both","reacts":"happy","text":"It falls asleep?"},
+{"do":"say","who":"krishna","to":"abhimanyu","mood":"explain","focus":"idea","reacts":"curious","text":"No. It can only hold so many words at once. New ones come in, and the oldest fall out."},
+{"do":"say","who":"abhimanyu","to":"krishna","mood":"curious","focus":"both","reacts":"sly","text":"So we just tell it again?"},
+{"do":"say","who":"krishna","to":"abhimanyu","mood":"sly","focus":"both","reacts":"happy","text":"Exactly. A short summary, and it catches up."},
+{"do":"say","who":"abhimanyu","to":"subhadra","mood":"happy","focus":"all","reacts":"angry","text":"Then let's ask Father again. And this time, Ma... stay awake!"}
+]
