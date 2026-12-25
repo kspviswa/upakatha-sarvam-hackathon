@@ -30,6 +30,23 @@ button { cursor: pointer; }
 #ask input { flex: 1; min-width: 0; max-width: 400px; background: #FFFDF6; color: var(--ink); font-weight: 600; font-size: 19px; border: 4px solid var(--ink); border-radius: 14px 18px 13px 17px; padding: 10px 18px 8px; }
 #ask input::placeholder, dialog input::placeholder { color: #7A6251; opacity: 1; }
 
+/* the library: hand-painted hoardings, side by side */
+.bill .ready { display: inline-block; margin-top: 12px; font-weight: 600; }
+.library { background: var(--madder); padding: 40px clamp(18px, 5vw, 72px) 56px; border-bottom: 6px solid var(--ink); }
+.library > div { max-width: 1240px; margin-inline: auto; }
+.library > div + div:not([hidden]) { margin-top: 48px; }
+.library .own[hidden] + .house { margin-top: 0; }
+.library h2 + p { margin: 8px 0 24px; }
+.posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 30px 22px; }
+.poster { min-width: 0; content-visibility: auto; contain-intrinsic-size: 220px 380px; }
+.poster .see { display: block; width: 100%; padding: 0; background: var(--night); border: 5px solid var(--ink); border-radius: 8px 10px 7px 9px; overflow: hidden; aspect-ratio: 3 / 4; }
+.poster .see > svg { display: block; width: 100%; height: 100%; transition: transform .25s; }
+.poster .see:hover > svg, .poster .see:focus-visible > svg { transform: scale(1.04); }
+.poster .under { display: grid; gap: 2px; padding: 9px 2px 0; }
+.poster strong { font-weight: 800; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
+.poster .does button { background: none; border: 0; padding: 4px 0; margin-right: 18px; font-weight: 600; font-size: 16px; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
+.poster .does button:hover { text-decoration-thickness: 3px; }
+
 /* the booking window: thin coloured paper, torn along the holes */
 .booking { background: var(--pit); padding: 34px clamp(18px, 5vw, 72px) 84px; }
 .booking > * { max-width: 1240px; margin-inline: auto; }
@@ -119,6 +136,12 @@ footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; dis
 .set .stands { position: absolute; bottom: 4%; animation: rise .4s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes rise { from { transform: translateY(120%); } }
 
+.sketches { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; max-width: 820px; margin: 0 auto; background: #FFFAEE; color: var(--ink); border: 5px solid var(--ink); border-radius: 60px 74px 56px 80px / 70px 58px 76px 60px; padding: 26px 34px 20px; }
+.sketches li { width: 118px; text-align: center; animation: pop .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes pop { from { transform: scale(0); } }
+.sketches svg { width: 92px; height: 92px; display: block; margin: 0 auto; overflow: visible; }
+.sketches b { display: block; font-size: 16px; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+
 .waves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 22px; max-width: 900px; margin: 0 auto; }
 .waves li { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 10px; height: 56px; }
 .waves .face { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); overflow: hidden; }
@@ -156,7 +179,8 @@ footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; dis
 #show .controls .leave { background: var(--rice); }
 #show .after { position: absolute; left: 0; right: 0; top: 50%; text-align: center; z-index: 4; }
 #show .after button { margin: 6px; }
-#show.paused .film .world { filter: brightness(.45); }
+#show .after .get { background: linear-gradient(90deg, #FFD773 calc(var(--done, 0) * 100%), var(--rice) 0); }
+#show.paused .film .world, #show.paused .film .above { filter: brightness(.45); }
 #show .hold { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; }
 
 dialog { border: 5px solid var(--ink); border-radius: 18px 22px 17px 20px; background: var(--rice); color: var(--ink); padding: 28px 30px 24px; max-width: 480px; }
@@ -168,8 +192,8 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   .tickets { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
   .family { display: block; padding-top: 48px; }
   .who { min-height: 0; margin-top: 26px; }
-  .shop { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-  .crew { grid-template-columns: repeat(6, 1fr); width: 100%; }
+  .shop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .crew { grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .crew li { padding: 26px 0 0; text-align: center; }
   .crew li::before { left: 50%; margin-left: -10px; top: 0; }
   .crew strong { font-size: 14px; } .crew span { display: none; }
@@ -179,6 +203,7 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   body { font-size: 17px; }
   h2, .family h2 { font-size: 33px; }
   .ticket strong { font-size: 22px; }
+  .posters { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
   #ask { position: absolute; left: 0; right: 0; top: calc(var(--opening) * .735); flex-direction: column; align-items: stretch; padding: 0 22px; }
   #ask button { padding-block: 13px 10px; }
   #ask input { max-width: none; flex: none; }
@@ -187,7 +212,9 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   .niche { height: 20vh; max-width: 100%; }
   .job { flex-wrap: wrap; gap: 2px 14px; } .job h2 { width: 100%; }
   .page { padding: 0 14px 14px; } .page p { grid-template-columns: 84px 1fr; font-size: 15px; }
+  .crew strong { visibility: hidden; white-space: nowrap; display: flex; justify-content: center; } .crew .now strong { visibility: visible; }
+  .sketches { gap: 8px 10px; padding: 18px 14px; } .sketches li { width: 82px; } .sketches svg { width: 62px; height: 62px; } .sketches b { font-size: 13px; }
   .casting b { font-size: 20px; } .casting p { font-size: 14px; }
   .scroll { height: 136px; padding: 0 44px; } .roller { height: 152px; width: 28px; } .frame { width: 78px; height: 90px; }
 }
-@media (prefers-reduced-motion: reduce) { .crew .now::before, .pen path, .set > svg, .set .stands, .frame { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .crew .now::before, .sketches li, .pen path, .set > svg, .set .stands, .frame { animation: none; } }

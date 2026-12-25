@@ -5,6 +5,7 @@ import { poseFor } from './engine/moods.js';
 import { hall } from './engine/hall.js';
 import { PLACES } from './engine/film.js';
 import { audio } from './engine/player.js';
+import { thing } from './engine/things.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -13,7 +14,7 @@ const crop = (svg, box) => svg.replace(/viewBox="[^"]+"/, `viewBox="${box}" pres
 const bust = (look, pose = 'neutral', turn = 0) => crop(draw(look, pose, { turn }), '62 -10 296 350');
 const face = (look) => crop(draw(look), '110 20 200 200');
 
-const CREW = [['story', 'Story'], ['screenplay', 'Screenplay'], ['dialogue', 'Dialogue'], ['scenes', 'Scenes'], ['voices', 'Voices'], ['camera', 'Camera']];
+const CREW = [['story', 'Story'], ['screenplay', 'Screenplay'], ['dialogue', 'Dialogue'], ['pictures', 'Illustrations'], ['scenes', 'Scenes'], ['voices', 'Voices'], ['camera', 'Camera']];
 
 export class Making {
   constructor(root, { looks, people, topic, onCancel }) {
@@ -116,10 +117,21 @@ export class Making {
 
   waveRow({ who, svg }) { return el(`<li><span class="face" style="background:var(--pink)">${who ? face(this.looks[who]) : ''}</span>${svg}</li>`); }
 
+  // Everything that will appear in the sky while somebody explains, as it was chosen
+  async pictures({ lines }) {
+    await this.pageAt;
+    this.job('dialogue', 'Everyone knows their lines', true);
+    const seen = new Map(lines.flatMap((l) => l.draw).filter((d) => d.op === 'put').reverse().map((d) => [d.id, d.label])), list = [...seen].reverse().slice(0, 10);
+    if (!list.length) return this.job('pictures', 'None needed', true);
+    this.job('pictures', 'Sketching what gets explained');
+    this.lay(`<h3>Illustrating the explanations</h3><ul class="sketches">${list.map(([id, label], i) => `<li style="animation-delay:${i * 190}ms"><svg viewBox="-66 -66 132 132">${thing(id.split('#')[0])}</svg><b>${safe(label)}</b></li>`).join('')}</ul>`);
+    await wait(list.length * 190 + 1500);
+    return this.job('pictures', `${seen.size} drawings, ${lines.length} scenes in the clouds`, true);
+  }
+
   // Hang the scenery, layer by layer, and put the cast in it
   async build(open) {
     await this.pageAt;
-    await wait(500);
     this.job('dialogue', 'Everyone knows their lines', true);
     this.job('scenes', 'Painting and hanging the scenery');
     const set = this.lay('<h3>Building the set</h3><div class="set"></div>').querySelector('.set'), layers = this.place.layers();

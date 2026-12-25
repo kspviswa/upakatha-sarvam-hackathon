@@ -22,11 +22,16 @@
         <input id="topic" name="topic" maxlength="200" autocomplete="off" placeholder="What do you want to understand?" aria-label="What do you want to understand?">
         <button>Make the film</button>
       </form>
+      <a class="ready" href="#library" hidden>Or watch one that’s ready</a>
     </div>
   </section>
+  <section class="library" id="library" hidden>
+    <div class="own" hidden><h2>Your films</h2><p>Kept in this browser. Download the ones you want to keep for good.</p><ul class="posters"></ul></div>
+    <div class="house" hidden><h2>Now showing</h2><p>Ready to watch. No key needed.</p><ul class="posters"></ul></div>
+  </section>
   <section class="booking">
-    <h2>Or pick one of tonight’s shows</h2>
-    <p>Every film is written fresh for you, so no two shows are the same. It takes about a minute to make, and runs for about a minute and a half.</p>
+    <h2>Have one made for you</h2>
+    <p>Every film is written fresh, so no two are the same. It takes about a minute to make, and runs for about a minute and a half.</p>
     <ul class="tickets"></ul>
   </section>
   <section class="family">

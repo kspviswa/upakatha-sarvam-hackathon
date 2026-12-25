@@ -1,13 +1,14 @@
 // main.js: the way in. Pick a topic, watch the film being made, take a seat, watch the film.
 import { Actor, CSS, audio } from './engine/player.js';
 import { Film, FILM_CSS } from './engine/film.js';
-import { clipName } from './engine/stage.js';
 import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
 import { Titles, TITLES_CSS, CREW } from './titles.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
+import { keep, discard, mine, house, saved, poster, saving } from './library.js';
+import { video, download } from './video.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS + FILM_CSS + THEATRE_CSS + TITLES_CSS }));
 const $ = (s, from = document) => from.querySelector(s);
@@ -114,7 +115,7 @@ async function begin(topic, name) {
 
 async function make(desk, topic, signal) {
   const clips = {}, waiting = [], recording = [];
-  let script, open, billing, count = 0, busy = 0;
+  let script, open, billing, sketches, count = 0, busy = 0;
   // record three lines at a time, starting while the rest are still being written
   const record = () => {
     while (busy < 3 && waiting.length) {
@@ -128,12 +129,14 @@ async function make(desk, topic, signal) {
   for await (const e of rows(res)) {
     if (e.event === 'error') throw Object.assign(new Error(e.message), { status: e.status });
     if (e.event === 'ideas' || e.event === 'draft' || e.event === 'story') desk[e.event](e);
-    if (e.event === 'screenplay') { ({ open, billing } = e); recording.total = e.beats.filter((b) => b.do === 'say' || b.do === 'narrate').length; desk.screenplay(e); desk.job('voices', 'Warming up'); }
+    if (e.event === 'screenplay') { ({ open, billing } = e); recording.total = e.beats.filter((b) => ['say', 'tell', 'narrate'].includes(b.do)).length; desk.screenplay(e); desk.job('voices', 'Warming up'); }
     if (e.event === 'line') { desk.line(e); waiting.push(e); record(); }
+    if (e.event === 'pictures') sketches = e;
     if (e.event === 'script') script = e.script;
   }
   if (!script) throw new Error('no script');
   const voiced = (async () => { while (busy || waiting.length) await wait(100); })();
+  if (sketches) await desk.pictures(sketches);
   await desk.build(open);
   await desk.record(voiced);
   if (signal.aborted) return;
@@ -143,7 +146,10 @@ async function make(desk, topic, signal) {
   if (signal.aborted) return;
   await desk.ready(script[0].title);
   desk.close();
-  await screening(film, script, billing);
+  script[0].billing ??= billing;
+  // kept in this browser, so that it can be watched and downloaded again
+  await keep({ topic, script, clips }).then(shelve, console.error);
+  await screening(film, script);
 }
 
 async function speak(beat, signal) {
@@ -168,12 +174,15 @@ async function* rows(res) {
 
 function ready(script, sound) {
   const el = document.createElement('div');
-  return new Film(el, { script, looks, sound: async (beat) => (await sound(beat)).slice(0), band: () => new Band(0.85) });
+  return new Film(el, { script, looks, sound: async (beat) => (await sound(beat))?.slice(0), band: () => new Band(0.85) });
 }
 
 // ---------- the show ----------
-async function screening(film, script, billing = {}) {
-  const [head] = script, stars = head.cast.map((id) => ({ id, credit: billing?.[id], voice: `Bulbul’s ${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}` }));
+const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `Bulbul’s ${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}` }));
+async function save(film, script, options) { download(await video(film, { stars: starsOf(script[0]), ...options }), script[0].title); }
+
+async function screening(film, script) {
+  const [head] = script, stars = starsOf(head);
   scene('show');
   show.className = 'titles';
   show.innerHTML = '<div class="house-holder" style="position:absolute;inset:0"></div><div class="controls"><button class="go main">Skip titles</button><button class="go leave">Leave</button></div>';
@@ -242,24 +251,53 @@ async function screening(film, script, billing = {}) {
     if (gone) return;
     const after = document.createElement('div');
     after.className = 'after';
-    after.innerHTML = '<button class="go">Watch it again</button><button class="go">Pick another topic</button>';
-    after.firstChild.onclick = () => { after.remove(); run(); };
-    after.lastChild.onclick = out;
+    after.innerHTML = '<button class="go">Watch it again</button><button class="go get">Download the video</button><button class="go">Pick another topic</button>';
+    const [again, get, other] = after.children;
+    again.onclick = () => { get.stop?.abort(); after.remove(); run(); };
+    get.onclick = () => saving(get, (o) => save(film, script, o));
+    other.onclick = () => { get.stop?.abort(); out(); };
     show.append(after);
   };
   run();
 }
 
-// ?play=name shows a film saved in samples/, without a key
+// ---------- the library ----------
+async function watch(film) {
+  audio().resume();
+  const { script, sound } = await film.load();
+  scene('making');
+  const desk = new Making(making, { looks, people, topic: film.name || film.topic, onCancel: () => { desk.close(); scene('home'); } });
+  const reel = ready(script, sound);
+  await reel.ready;
+  if (making.hidden) return;
+  desk.close();
+  await screening(reel, script);
+}
+async function fetchVideo(film, options) {
+  const { script, sound } = await film.load();
+  await save(ready(script, sound), script, options);
+}
+async function shelve() {
+  const [own, ours] = await Promise.all([mine(), house()]), any = own.length + ours.length > 0;
+  for (const [cls, films, remove] of [['own', own, (f) => discard(f.id)], ['house', ours, null]]) {
+    const box = $(`.library .${cls}`);
+    box.hidden = !films.length;
+    $('.posters', box).replaceChildren(...films.map((f) => poster(f, { play: watch, save: fetchVideo, remove })));
+  }
+  $('.library').hidden = !any;
+  $('.bill .ready').hidden = !ours.length;
+}
 scene('home');
-const saved = new URLSearchParams(location.search).get('play')?.replace(/[^\w-]/g, '');
-if (saved) {
-  const script = await (await fetch(`./samples/${saved}.json`)).json();
-  const film = ready(script, async (beat) => (await fetch(`./samples/${saved}/${clipName(voiceOf(beat.who || 'narrator'), beat)}`)).arrayBuffer());
+await shelve();
+
+// ?play=name opens a film saved in samples/
+const wanted = new URLSearchParams(location.search).get('play')?.replace(/[^\w-]/g, '');
+if (wanted) {
+  const { script, sound } = await saved(wanted), film = ready(script, sound);
   scene('making');
   const desk = new Making(making, { looks, people, topic: script[0].topic, onCancel: () => { desk.close(); scene('home'); } });
   await film.ready;
   await desk.ready(script[0].title);
   desk.close();
-  screening(film, script, script[0].billing);
+  screening(film, script);
 }
