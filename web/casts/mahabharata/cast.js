@@ -90,7 +90,7 @@ export const people = {
   drona: {
     is: 'Weapons teacher of all the princes.',
     known: 'Taught archery to all the princes. Set the test with the wooden bird.',
-    talks: 'Barks. Counts off steps. Meets every excuse with a drill. Has no patience for cleverness, and is secretly delighted by a good question.',
+    talks: 'Clipped and strict. Goes step by step and hates it when one is skipped. Answers an excuse with a task. Has no patience for cleverness, and is secretly delighted by a good question.',
     calls: { arjuna: 'Arjuna', bhishma: 'Grandsire', abhimanyu: 'boy' },
   },
   shakuni: {

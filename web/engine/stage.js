@@ -3,12 +3,14 @@
 // a film is this reel plus a clock, so pausing is just stopping the clock.
 import { hash } from './ink.js';
 import { poseFor } from './moods.js';
+import { Board } from './board.js';
 import { Camera, wide, around, group, two, close, follow } from './camera.js';
 
 const SLOTS = [[], [500], [360, 640], [220, 500, 780], [140, 380, 620, 860]];
 const TITLE = 2.8, MAX = 4, OFF = 175; // OFF: how far outside the picture people wait
 const HOLD = 1.3; // after a cut, seconds before the next one
 const INNER = ['think', 'sad', 'angry', 'afraid']; // feelings that show on somebody who is only listening
+const RISE = 1, FALL = 0.85; // seconds to look up into the sky, and to come back down
 const REACT = 0.65; // how far into a line it starts to show on the listener's face
 
 // People don't answer at the same speed every time. Seconds of silence before a line, by mood.
@@ -29,6 +31,8 @@ export class Reel {
     this.actors = {}; // id -> { moves: [{ t0, t1, a, b, gait }], looks: [{ t, pose, turn }] }
     this.cues = []; // spoken lines, in order
     this.camera = new Camera();
+    this.board = new Board(); // what is drawn in the sky
+    this.skies = []; // when we are up there: [{ t0, t1 }]
     this.spoke = {};
     this.heat = 0; // the camera comes a little closer while the same two keep talking
     this.order = open.slice(0, MAX);
@@ -151,8 +155,25 @@ export class Reel {
     return this.shoot(pair, { t: start - 0.12, cut: tight, smooth: this.key === pair ? 2.2 : 1.5, aim: () => two(a, b, closer) });
   }
 
+  // Looking up, and coming back down.
+  up() { return this.skies.at(-1)?.t1 === Infinity; }
+  rise() { if (this.up()) return; this.skies.push({ t0: this.t + 0.1, t1: Infinity }); this.t += RISE + 0.1; }
+  fall() { if (!this.up()) return; this.skies.at(-1).t1 = this.t + 0.25; this.board.clear(this.t + 0.25 + FALL); this.t += FALL + 0.25; }
+  lift(t) {
+    let v = 0;
+    for (const { t0, t1 } of this.skies) if (t >= t0) v = Math.min(1, (t - t0) / RISE) * (1 - Math.max(0, Math.min(1, (t - t1) / FALL)));
+    return v * v * (3 - 2 * v);
+  }
+
   // seconds: how long the audio is. extra is kept on the cue (audio, mouth shapes).
   push(beat, seconds = 0, extra = {}) {
+    if (beat.sky) {
+      this.rise();
+      const start = this.t + (PAUSE[beat.mood] ?? 0.28) * 0.7;
+      this.board.push(beat, start, seconds);
+      return this.cue(beat, start, seconds, { ...extra, sky: true, pose: poseFor(beat.mood) }, 0.14);
+    }
+    this.fall();
     if (beat.do === 'enter' || beat.do === 'exit' || beat.do === 'react') return this[beat.do](beat);
     if (beat.do === 'narrate') { // slowly closing in on whoever the story is about
       const all = this.everyone();
@@ -187,6 +208,7 @@ export class Reel {
   }
 
   finish() { // step back, and let the last line hang in the air
+    this.fall();
     const all = this.everyone();
     this.shoot('end', { t: this.t + 0.35, smooth: 4.5, cut: false, aim: () => (all.length ? group(all) : wide()) });
     this.end = this.t + 1.5; // when the end card starts to appear
@@ -203,6 +225,6 @@ export class Reel {
       for (const n of looks) if (n.t <= t) l = n;
       people.push({ id, ...s, pose: l.pose, turn: l.turn, since: t - l.t });
     }
-    return { people, cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: this.camera.view(t, still) };
+    return { people, cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: this.camera.view(t, still), lift: still ? Math.round(this.lift(t)) : this.lift(t) };
   }
 }

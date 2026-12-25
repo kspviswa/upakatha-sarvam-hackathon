@@ -6,20 +6,22 @@ import { rng } from './engine/ink.js';
 const hz = (n) => 146.83 * 2 ** (n / 12); // semitones above Sa (D3)
 export const BEAT = 0.6, BAR = BEAT * 4;
 
-let room, hiss;
+const kept = {}; // one of each per sample rate
 function noise(c) {
+  let hiss = kept[`hiss${c.sampleRate}`];
   if (hiss) return hiss;
   const r = rng(5);
-  hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  hiss = kept[`hiss${c.sampleRate}`] = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
   const d = hiss.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
   return hiss;
 }
 // The echo of a big hall.
 function hallEcho(c) {
+  let room = kept[`room${c.sampleRate}`];
   if (room) return room;
   const r = rng(9), n = Math.floor(c.sampleRate * 2.4);
-  room = c.createBuffer(2, n, c.sampleRate);
+  room = kept[`room${c.sampleRate}`] = c.createBuffer(2, n, c.sampleRate);
   for (const ch of [0, 1]) { const d = room.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (r() * 2 - 1) * (1 - i / n) ** 3.2; }
   return room;
 }
@@ -206,6 +208,7 @@ export class Band {
   // Small touches inside the film.
   enter(t) { this.drum(t, 'na', 0.2); this.drum(t + 0.15, 'ti', 0.2); this.drum(t + 0.3, 'dha', 0.26); }
   gasp(t) { this.strings(t, [3, 8, 11], 0.9, 0.022); this.drum(t, 'ge', 0.22); }
+  vision(t) { [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.bell(t + i * 0.11, 0.045, hz(n + 12))); this.strings(t + 0.2, [0, 7, 12], 3.4, 0.014, 0.9); }
   light(t, len) { this.bell(t, 0.05, 1176); this.strings(t, [0, 7, 12, 16], len + 1, 0.014, len * 0.4); }
   finale(t) { this.sing(t, [[16, 0.5], [19, 0.5], [21, 0.5], [24, 2]], 0.07); this.strings(t, [-12, 0, 4, 7], BAR, 0.03, 0.2); this.groove(t, 1, 0.22); this.bell(t + BEAT * 1.5, 0.08); }
 }

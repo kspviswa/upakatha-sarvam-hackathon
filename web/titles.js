@@ -7,8 +7,8 @@ import { BEAT } from './score.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const safe = (s) => { const d = document.createElement('i'); d.textContent = s ?? ''; return d.innerHTML; };
-const PAIRS = [['#A31621', '#C9303A'], ['#12807C', '#17918C'], ['#5B2A6E', '#7A3B90'], ['#C4761A', '#E9A21B']];
-const LAST = { krishna: 'delight', shakuni: 'lean', drona: 'stern', bhishma: 'stern', balarama: 'angry' };
+export const PAIRS = [['#A31621', '#C9303A'], ['#12807C', '#17918C'], ['#5B2A6E', '#7A3B90'], ['#C4761A', '#E9A21B']];
+export const LAST = { krishna: 'delight', shakuni: 'lean', drona: 'stern', bhishma: 'stern', balarama: 'angry' };
 
 export const CREW = [['Story, screenplay and dialogue', 'Sarvam 105B'], ['Voices', 'Bulbul by Sarvam'], ['Sets, camera and music', 'Your browser'], ['Created by', 'Viswa Kumar']];
 

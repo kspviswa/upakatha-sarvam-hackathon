@@ -5,6 +5,8 @@ import { hash, rng } from './ink.js';
 import { audio } from './player.js';
 import { Reel } from './stage.js';
 import { FLOOR, WORLD, parallax } from './camera.js';
+import { thing } from './things.js';
+import { sky } from './sky.js';
 import { hall } from './hall.js';
 import { garden } from './places/garden.js';
 import { kitchen } from './places/kitchen.js';
@@ -54,6 +56,41 @@ const make = (cls, parent, html = '') => {
   return el;
 };
 
+const SVG = 'http://www.w3.org/2000/svg';
+const node = (parent, tag, attrs = {}) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+export const CORNER = { x: 118, floor: 770 }; // where the one who explains looks out of the clouds
+// A label in at most two short lines.
+export function wrap(label, most = 13) {
+  const words = String(label || '').split(' '), rows = [''];
+  for (const w of words) if (rows.at(-1) && `${rows.at(-1)} ${w}`.length > most && rows.length < 2) rows.push(w); else rows[rows.length - 1] = `${rows.at(-1)} ${w}`.trim();
+  return rows;
+}
+export const arrowHead = ({ mx, my, x1, y1 }) => { const a = Math.atan2(y1 - my, x1 - mx), at = (d, s) => [x1 + Math.cos(a + s) * d, y1 + Math.sin(a + s) * d]; return [at(13, 0), at(17, 2.35), at(17, -2.35)]; };
+
+// How somebody looks at this moment: where they are, how they lean, which mouth. a: from the reel.
+// Used by the film on the page, and by the painter that saves it as a video (paint.js).
+export function stand(a, t, cue, look, still) {
+  const w = BOX * (look.size || 1), h = (w * 560) / 420, n = hash(a.id);
+  const talking = cue?.who === a.id && t < cue.t1;
+  const mouth = talking ? cue.mouths[Math.floor((t - cue.t0) / STEP)] || 0 : 0;
+  const lids = (t + (n % 37) / 10) % (2.7 + (n % 13) / 8) < 0.12;
+  let y = 0, tilt = 0, sx = 1, sy = 1, breath = 0;
+  if (!still) {
+    if (a.walking) { const s = (a.walked / 58) * Math.PI; y = -Math.abs(Math.sin(s)) * 12 * a.slowing; tilt = (Math.sin(s) * 2.4 + a.turn * 1.6) * a.slowing; }
+    if (a.since < 0.3 && t > 0.3) { const q = 1 - a.since / 0.3, b = q * q * Math.cos(a.since * 14); sx = 1 + 0.06 * b; sy = 1 - 0.07 * b; } // snap into the pose
+    else tilt = sway(a.id, t) * 0.55;
+    if (talking) { const v = along(cue.weight, (t - cue.t0) / STEP); y -= v * 5; tilt += a.turn * (0.7 + v * 2.1); } // lean in on the words that matter
+    breath = Math.sin(t * 1.85 + (n % 7));
+  }
+  const foot = (552 / 560) * h; // where the soles are inside the drawing
+  return { w, h, x: a.x - w / 2, y: (a.floor || FLOOR) - foot + y, tilt, sx, sy, breath, mouth, lids };
+}
+// Who looks out of the clouds: whoever is speaking up there, or spoke last.
+export function above(reel, t, cue) {
+  const c = cue?.sky ? cue : reel.cues.findLast((o) => o.sky && o.t0 <= t + 1.2) || reel.cues.find((o) => o.sky && o.t0 > t);
+  return c?.who ? { id: c.who, key: `sky:${c.who}`, x: CORNER.x, floor: CORNER.floor, pose: c.pose, turn: 1, since: t - c.t0 + 0.1 } : null;
+}
+
 export class Film {
   // looks: how characters are drawn. sound(beat) resolves to an ArrayBuffer, or null for silence.
   // band(): optional, returns something that can play the small touches of music (score.js).
@@ -73,6 +110,11 @@ export class Film {
     this.layers = (PLACES[this.head.place] || hall).layers();
     this.world = make('world', el, this.layers.map((l) => l.svg).join(''));
     this.layers.forEach((l, i) => { l.el = this.world.children[i]; });
+    const { back, front } = sky();
+    this.above = make('above', el, `${back}<svg class="drawing" viewBox="0 0 1000 620"></svg><div class="corner"></div>${front}`);
+    this.drawing = this.above.querySelector('.drawing');
+    this.corner = this.above.querySelector('.corner');
+    this.drawn = new Map();
     this.say = make('say', el, '<b></b><span></span><i></i>');
     this.card = make('card', el, '<small>A new story</small><h2></h2><p></p>');
     this.card.querySelector('h2').textContent = this.head.title;
@@ -93,11 +135,12 @@ export class Film {
   async load() {
     const clips = this.beats.map((b) => (b.text ? this.clip(b) : null)), lastLine = this.beats.findLast((b) => b.text);
     for (const [i, beat] of this.beats.entries()) {
-      const c = await clips[i], from = this.reel.t;
+      const c = await clips[i], from = this.reel.t, skies = this.reel.skies.length;
       this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
+      if (this.reel.skies.length > skies) this.touches.push({ t: this.reel.skies.at(-1).t0, play: 'vision' });
       if (beat.do === 'enter') this.touches.push({ t: from, play: 'enter' });
       if (beat.do === 'react' && ['angry', 'fear', 'sad', 'warning'].includes(beat.mood)) this.touches.push({ t: from + 0.2, play: 'gasp' });
-      if (beat.shot === 'idea') this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
+      if (beat.shot === 'idea' && !beat.sky) this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
     }
     this.reel.finish();
     this.touches.push({ t: this.reel.end - 0.9, play: 'finale' });
@@ -107,6 +150,7 @@ export class Film {
   async clip(beat) {
     try {
       const data = await this.sound(beat);
+      if (!data) return mimed(beat.text);
       const buffer = await new Promise((ok, no) => { audio().decodeAudioData(data, ok, no); });
       return { buffer, seconds: buffer.duration, mouths: mouthsOf(buffer) };
     } catch { return mimed(beat.text); }
@@ -154,14 +198,15 @@ export class Film {
 
   // Draws one moment. Nothing here depends on what was drawn before.
   render(t) {
-    const { people, cue, view } = this.reel.at(t, this.still);
-    const W = this.el.clientWidth || WORLD[0], k = W / view.w;
-    this.world.style.transform = `translate(${-(view.cx - view.w / 2) * k}px, ${-(view.cy - view.h / 2) * k}px) scale(${k})`;
+    const { people, cue, view, lift } = this.reel.at(t, this.still);
+    const W = this.el.clientWidth || WORLD[0], k = W / view.w, H = (W * WORLD[1]) / WORLD[0];
+    this.world.style.transform = `translate(${-(view.cx - view.w / 2) * k}px, ${(lift - 1) * (view.cy - view.h / 2) * k + lift * H * 1.04}px) scale(${k})`;
+    this.look(t, lift, cue, W, H);
     for (const l of this.layers) if (l.depth) l.el.style.transform = this.still ? '' : parallax(l.depth, view);
     const here = new Set(people.map((a) => a.id));
-    for (const [id, p] of Object.entries(this.puppets)) p.el.style.display = here.has(id) ? '' : 'none';
+    for (const [id, p] of Object.entries(this.puppets)) if (!id.startsWith('sky:')) p.el.style.display = here.has(id) ? '' : 'none';
     for (const a of people) this.pose(a, t, cue);
-    this.caption(cue, view, k, people, W);
+    this.caption(cue, view, k, people, lift);
     const out = this.reel.end ? (t - this.reel.end) / 0.9 : 0;
     this.card.style.opacity = Math.max(0, Math.min(1, (2.5 - t) / 0.6));
     this.card.style.visibility = t < 2.5 ? '' : 'hidden';
@@ -169,15 +214,48 @@ export class Film {
     this.over.style.visibility = out > 0 ? '' : 'hidden';
   }
 
+  // The cloud above: what is drawn in it, and whoever is explaining, in the corner.
+  look(t, lift, cue, W, H) {
+    this.above.style.visibility = lift > 0 ? 'visible' : 'hidden';
+    if (!lift) return;
+    this.above.style.transform = `translateY(${(lift - 1) * H * 1.08}px) scale(${W / WORLD[0]})`;
+    const { things, arrows } = this.reel.board.at(t), seen = new Set();
+    const keep = (key, build) => { seen.add(key); if (!this.drawn.has(key)) this.drawn.set(key, build()); return this.drawn.get(key); };
+    for (const a of arrows) {
+      const g = keep(a.key, () => { const e = node(this.drawing, 'g', { class: 'arrow' }); return { e, line: [['#2B1A10', 13], ['#C8303A', 6]].map(([stroke, w]) => node(e, 'path', { fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 2' })), head: node(e, 'path', { fill: '#C8303A', stroke: '#2B1A10', 'stroke-width': 4, 'stroke-linejoin': 'round' }), text: node(e, 'text') }; });
+      const d = `M${a.x0} ${a.y0}Q${a.mx} ${a.my} ${a.x1} ${a.y1}`;
+      g.e.style.opacity = a.o;
+      for (const l of g.line) { l.setAttribute('d', d); l.setAttribute('stroke-dashoffset', 1 - a.k); }
+      g.head.setAttribute('d', `M${arrowHead(a).map((q) => q.join(' ')).join('L')}Z`);
+      g.head.style.opacity = a.k > 0.85 ? 1 : 0;
+      const rows = wrap(a.label, 10);
+      if (g.said !== a.label) { g.said = a.label; g.text.textContent = ''; rows.forEach(() => node(g.text, 'tspan')); }
+      rows.forEach((row, n) => { const s = g.text.children[n]; s.textContent = row; s.setAttribute('x', a.lx); s.setAttribute('y', a.ly + (a.up ? n - rows.length + 1 : n + 0.9) * 20); });
+      g.text.style.opacity = a.k;
+    }
+    for (const i of things) {
+      const g = keep(i.key, () => { const e = node(this.drawing, 'g'), art = node(e, 'g'); art.innerHTML = thing(i.kind); return { e, art, label: node(e, 'text') }; });
+      g.e.style.opacity = i.o;
+      g.e.setAttribute('transform', `translate(${i.x.toFixed(2)} ${i.y.toFixed(2)})`);
+      g.art.setAttribute('transform', `scale(${Math.max(0.001, i.s).toFixed(4)})`);
+      if (g.said !== i.label) { g.said = i.label; g.label.textContent = ''; wrap(i.label).forEach((row, n) => { node(g.label, 'tspan', { x: 0, dy: n ? 25 : 0 }).textContent = row; }); }
+      g.label.setAttribute('y', 58 * i.size + 25);
+    }
+    for (const [key, g] of this.drawn) if (!seen.has(key)) { g.e.remove(); this.drawn.delete(key); }
+    const guide = above(this.reel, t, cue);
+    for (const [key, p] of Object.entries(this.puppets)) if (key.startsWith('sky:')) p.el.style.display = key === guide?.key ? '' : 'none';
+    if (guide) this.pose(guide, t, cue);
+  }
+
   pose(a, t, cue) {
-    const look = this.looks[a.id], w = BOX * (look.size || 1), h = (w * 560) / 420;
-    const p = (this.puppets[a.id] ??= { el: make('puppet', this.world) });
+    const look = this.looks[a.id], o = stand(a, t, cue, look, this.still);
+    const p = (this.puppets[a.key || a.id] ??= { el: make('puppet', a.key ? this.corner : this.world) });
     const key = `${a.pose}/${a.turn}`;
     if (p.key !== key) {
       p.key = key;
       p.el.innerHTML = draw(look, a.pose, { turn: a.turn });
-      p.el.style.width = `${w}px`;
-      p.el.style.height = `${h}px`;
+      p.el.style.width = `${o.w}px`;
+      p.el.style.height = `${o.h}px`;
       p.mouths = [...p.el.querySelectorAll('.m')];
       p.open = p.el.querySelector('.eyes-open');
       p.shut = p.el.querySelector('.eyes-shut');
@@ -185,35 +263,23 @@ export class Film {
       p.mouth = 0;
       p.lids = false;
     }
-    const talking = cue?.who === a.id && t < cue.t1;
-    const mouth = talking ? cue.mouths[Math.floor((t - cue.t0) / STEP)] || 0 : 0;
-    if (mouth !== p.mouth) { p.mouth = mouth; p.mouths.forEach((m, i) => { m.style.display = i === mouth ? '' : 'none'; }); }
-    if (p.open) { // happy eyes are already shut
-      const n = hash(a.id), lids = (t + (n % 37) / 10) % (2.7 + (n % 13) / 8) < 0.12;
-      if (lids !== p.lids) { p.lids = lids; p.open.style.display = lids ? 'none' : ''; p.shut.style.display = lids ? '' : 'none'; }
-    }
-    let y = 0, tilt = 0, sx = 1, sy = 1;
-    if (!this.still) {
-      if (a.walking) { const s = (a.walked / 58) * Math.PI; y = -Math.abs(Math.sin(s)) * 12 * a.slowing; tilt = (Math.sin(s) * 2.4 + a.turn * 1.6) * a.slowing; }
-      if (a.since < 0.3 && t > 0.3) { const q = 1 - a.since / 0.3, b = q * q * Math.cos(a.since * 14); sx = 1 + 0.06 * b; sy = 1 - 0.07 * b; } // snap into the pose
-      else tilt = sway(a.id, t) * 0.55;
-      if (talking) { const v = along(cue.weight, (t - cue.t0) / STEP); y -= v * 5; tilt += a.turn * (0.7 + v * 2.1); } // lean in on the words that matter
-      const br = Math.sin(t * 1.85 + (hash(a.id) % 7));
-      p.breath.style.transform = `scale(${1 + br * 0.003}, ${1 - br * 0.006})`;
-    }
-    const foot = (552 / 560) * h; // where the soles are inside the drawing
-    p.el.style.transform = `translate(${a.x - w / 2}px, ${FLOOR - foot + y}px) rotate(${tilt}deg) scale(${sx}, ${sy})`;
+    if (o.mouth !== p.mouth) { p.mouth = o.mouth; p.mouths.forEach((m, i) => { m.style.display = i === o.mouth ? '' : 'none'; }); }
+    if (p.open && o.lids !== p.lids) { p.lids = o.lids; p.open.style.display = o.lids ? 'none' : ''; p.shut.style.display = o.lids ? '' : 'none'; } // happy eyes are already shut
+    p.breath.style.transform = `scale(${1 + o.breath * 0.003}, ${1 - o.breath * 0.006})`;
+    p.el.style.transform = `translate(${o.x}px, ${o.y}px) rotate(${o.tilt}deg) scale(${o.sx}, ${o.sy})`;
   }
 
-  caption(cue, view, k, people, W) {
+  caption(cue, view, k, people, lift) {
     this.say.classList.toggle('on', !!cue);
     if (!cue) return;
+    this.say.classList.toggle('up', !!cue.sky && !!cue.who);
     if (this.shown !== cue) {
       this.shown = cue;
       this.say.classList.toggle('narrator', !cue.who);
       this.say.children[0].textContent = cue.who ? this.looks[cue.who].name : '';
       this.say.children[1].textContent = cue.text;
     }
+    if (cue.sky) { this.say.children[2].style.left = '2.2em'; return; }
     const who = people.find((a) => a.id === cue.who);
     if (!who) return;
     // the tail points at the speaker, or towards the edge they are standing beyond
@@ -226,6 +292,12 @@ export const FILM_CSS = `
 .film{position:relative;aspect-ratio:${WORLD[0]}/${WORLD[1]};overflow:hidden;background:#2B1A10;--wall:#3F8F5B;user-select:none}
 .film .world{position:absolute;left:0;top:0;width:${WORLD[0]}px;height:${WORLD[1]}px;transform-origin:0 0}
 .film .world>svg{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0}
+.film .above{position:absolute;left:0;top:0;width:${WORLD[0]}px;height:${WORLD[1]}px;transform-origin:0 0;visibility:hidden}
+.film .above>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.film .above text{font-weight:800;font-size:24px;fill:#2B1A10;text-anchor:middle;paint-order:stroke;stroke:#FFFAEE;stroke-width:7px;stroke-linejoin:round}
+.film .above .arrow text{font-size:19px;fill:#A31621}
+.film .corner{position:absolute;inset:0;overflow:hidden}
+.film .say.up{left:59%;max-width:72%}
 .film .puppet{position:absolute;left:0;top:0;transform-origin:50% 98.5%}
 .film .puppet svg{display:block;width:100%;height:100%;overflow:visible}
 .film .breath{transform-box:fill-box;transform-origin:50% 100%}
