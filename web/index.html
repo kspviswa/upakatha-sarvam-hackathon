@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upakatha: tech, acted out by the Mahabharata</title>
+<meta name="description" content="Name anything in tech. The family from the Mahabharata acts it out for you in a short animated film.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/shrikhand@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/800.css">
+<link rel="stylesheet" href="./main.css">
+<body data-scene="home">
+<main id="home">
+  <section class="front">
+    <div id="playhouse"></div>
+    <div class="players" aria-hidden="true"></div>
+    <div class="bill">
+      <h1 class="unseen">Upakatha</h1>
+      <p>Name anything in tech. The family from the Mahabharata will act it out for you in a short film.</p>
+      <form id="ask">
+        <input id="topic" name="topic" maxlength="200" autocomplete="off" placeholder="What do you want to understand?" aria-label="What do you want to understand?">
+        <button>Make the film</button>
+      </form>
+    </div>
+  </section>
+  <section class="booking">
+    <h2>Or pick one of tonight’s shows</h2>
+    <p>Every film is written fresh for you, so no two shows are the same. It takes about a minute to make, and runs for about a minute and a half.</p>
+    <ul class="tickets"></ul>
+  </section>
+  <section class="family">
+    <div class="about">
+      <h2>A small story inside a very big one</h2>
+      <p>That is what <b lang="sa">उपकथा</b>, upakatha, means. The Mahabharata is full of them. Somebody is stuck, somebody else says “let me tell you what happened once”, and by the end the hard thing is easy.</p>
+      <p>These are new ones, about the things we live with now. Same family, same tempers.</p>
+    </div>
+    <div class="portrait"></div>
+    <div class="who" aria-live="polite"><h3></h3><p></p><p></p></div>
+  </section>
+  <footer>
+    <p>The stories are new. They are not episodes from the epic. Sarvam 105B writes them, and the voices are AI voices by Sarvam’s Bulbul.</p>
+    <p>Made by <a href="https://bytebanyan.com">Viswa Kumar, ByteBanyan</a>. <a href="https://github.com/kspviswa/upakatha-sarvam-hackathon">See how it works</a></p>
+  </footer>
+</main>
+<section id="making" hidden></section>
+<section id="show" hidden></section>
+<dialog id="key">
+  <form method="dialog">
+    <h2>Add your Sarvam key</h2>
+    <p>Your films are written and voiced by Sarvam, using your own key. It stays in this browser tab and is never stored. You can get one at <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">dashboard.sarvam.ai</a>.</p>
+    <input type="password" autocomplete="off" spellcheck="false" aria-label="Sarvam API key" placeholder="Paste your key">
+    <div><button value="save">Make the film</button><button class="plain" value="cancel" formnovalidate>Not now</button></div>
+  </form>
+</dialog>
+<script type="module" src="./main.js"></script>
+</html>

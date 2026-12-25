@@ -18,11 +18,15 @@ Two layers, and they never mix:
 
 "Pause the film and talk to its characters" is what makes this different. Protect it above every other feature.
 
-### Example
-Topic: *Why do AI chats forget things?* Sarvam wrote this one, start to finish: `web/samples/three-finger-tray.json`.
-Subhadra needs round laddoos packed in the blue basket. Drona counts instructions on three fingers, and every new
-instruction pushes out the oldest, until the laddoos themselves are gone. Abhimanyu sees why. The user pauses: "Can't
-it just have a bigger memory?" Krishna pops up and answers. Resume. Subhadra had packed them herself all along.
+## What the visitor sees
+
+1. **Front page** (`web/index.html`): a painted playhouse, a box to type any topic, ten tickets (`web/topics.js`), and the family.
+2. **Backstage** (`web/making.js`): the film being made. Everything shown is real work as it arrives: three writers' ideas,
+   the editor's choice, the shots, the lines, the recorded voices, the set, and a camera rehearsal. Never fake a step.
+3. **The theatre** (`web/theatre.js`): we sit in the audience. Three bells, the lights go down, the curtain opens, and the
+   camera flies over the heads and through the arch until the film fills the screen. Afterwards it comes back out.
+4. **Titles** (`web/titles.js`): like an evening serial. Dhoom, dhoom, DHOOM for each of the cast, then the crew.
+5. **The film**, one to one and a half minutes, with small touches of music (`web/score.js`, all made in the browser).
 
 ## What exists, and what's new
 
@@ -32,19 +36,22 @@ it just have a bigger memory?" Krishna pops up and answers. Resume. Subhadra had
 | `web/engine/rig.js` | Done. `draw(look, pose, { turn })` returns an SVG string. Front view and both turned views |
 | `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)`. Used by both layers |
 | `web/engine/moods.js` | Done. mood -> pose |
-| `web/engine/hall.js`, `web/engine/places/garden.js` | Done. Two places. Riverbank and war camp needed |
+| `web/engine/hall.js`, `web/engine/places/garden.js` | Done. Palace hall and garden |
 | `web/engine/script.js` | Done. `repair`: puts a badly written screenplay right, so that a film always plays |
 | `web/engine/stage.js` | Done. `Reel`: turns beats into who is where, facing whom, at any moment. Pure |
 | `web/engine/camera.js` | Done. `Camera`: follows, settles and cuts like a person would. Pure |
 | `web/engine/film.js`, `web/film.html` | Done for saved scripts: draws the reel, plays voices, pauses and resumes. Needs live scripts |
-| `server/story.mjs` | Done. `tell()`: any topic to a script, in three passes. Needs an endpoint |
-| `scripts/stories.mjs` | `npm run stories` writes scripts for ten topics to `tmp/stories/`, to read |
-| `scripts/film.mjs` | `npm run film -- three-finger-tray` records the voices for a saved script |
+| `web/engine/places/kitchen.js`, `camp.js`, `river.js` | Done. Kitchen, war camp, riverbank |
+| `web/main.js`, `making.js`, `theatre.js`, `titles.js`, `score.js` | Done. The whole way from the front page to the end of the film. `?play=name` shows a film saved in `web/samples/` |
+| `server/story.mjs` | Done. `tell()`: any topic to a script, in three passes, reporting each piece of work |
+| `scripts/stories.mjs` | `npm run stories` writes a script for each of the ten topics to `tmp/stories/`. Or name your own topics |
+| `scripts/film.mjs` | `npm run film -- name` records the voices for a script saved in `web/samples/` |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
 | `server/sarvam.mjs` | Done: `route` (Prism), `write` and `answer` (105B), `speak` (Bulbul). Waits and retries when rate limited |
-| `server/prompt.mjs`, `server/index.mjs` | Written for the old question-only design. Need the story endpoint |
-| `web/popup.js`, `web/index.html` | **To build** |
+| `server/index.mjs` | Serves the pages, `/api/film`, `/api/speak` and the questions |
+| `server/prompt.mjs` | Written for the old question-only design |
+| `web/popup.js` | **To build** |
 
 Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls), `npm run voices -- drona,shakuni ta`,
 `npm run bundle`. Node 22.9+. No dependencies and no build step: keep it that way unless there is a strong reason.
@@ -55,21 +62,21 @@ Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls
 after it arrives.
 
 ```
-{"title":"The Three-Finger Tray","topic":"Why do AI chats forget things?","place":"hall","cast":["subhadra","abhimanyu","drona"],"open":["subhadra","abhimanyu"]}
-{"do":"narrate","text":"In the palace hall, Subhadra wants Abhimanyu to pack those round laddoos before lunch."}
-{"do":"say","step":"wish","who":"subhadra","to":"abhimanyu","mood":"happy","shot":"two","text":"Pack those round laddoos in the blue basket for the east gate."}
-{"do":"react","who":"abhimanyu","to":"subhadra","mood":"happy"}
-{"do":"say","step":"once","who":"abhimanyu","to":"subhadra","mood":"happy","shot":"two","text":"Right, I'll pack them in the blue basket since the sweets need a container."}
-{"do":"enter","who":"drona","near":"abhimanyu","mood":"neutral"}
-{"do":"say","step":"once","who":"drona","to":"abhimanyu","mood":"neutral","shot":"two","text":"Three fingers. Round laddoos, blue basket, east gate."}
-{"do":"react","who":"abhimanyu","to":"drona","mood":"happy"}
-{"do":"say","step":"twice","who":"subhadra","to":"drona","mood":"warning","shot":"two","reacts":"neutral","text":"Acharya, do it before lunch, Abhimanyu's friend is visiting."}
+{"title":"Blue Bead Gate","place":"hall","open":["subhadra","abhimanyu"],"billing":{"subhadra":"The Mother of the Chakravyuha Archive","abhimanyu":"The Literal-Minded Scroll Apprentice","drona":"The Bead-Tying Philosopher"},"cast":["subhadra","abhimanyu","drona"],"topic":"Vector embeddings and search by meaning"}
+{"mood":"angry","step":"trouble","shot":"close","do":"say","who":"subhadra","to":"abhimanyu","reacts":"confused","text":"I told you the entry scroll, not just any scroll with entry."}
+{"mood":"confused","step":"try","shot":"two","do":"say","who":"abhimanyu","to":"subhadra","reacts":"warning","text":"I checked every title, Ma, and only the middle one has the word entry in it."}
+{"mood":"warning","step":"try","shot":"two","do":"say","who":"subhadra","to":"abhimanyu","reacts":"curious","text":"I said the first gate, my son, not the middle one."}
+{"mood":"curious","step":"try","shot":"wide","do":"say","who":"abhimanyu","to":"subhadra","reacts":"sad","text":"Then we should line the scrolls up from first page to last and just count them."}
+{"mood":"sad","step":"trouble","shot":"two","do":"say","who":"subhadra","to":"abhimanyu","text":"We tried that yesterday, and you still opened the middle one because you searched for formation instead of listening."}
+{"mood":"neutral","do":"enter","who":"drona","near":"subhadra"}
+{"mood":"explain","step":"name","shot":"idea","do":"say","who":"drona","to":"subhadra","text":"First, match a color to what each scroll is about. Second, hold a sample color matching your words. Third, pick the scroll whose color sits closest, even if the words do not match."}
+{"mood":"curious","step":"match","shot":"two","do":"say","who":"abhimanyu","to":"drona","reacts":"explain","text":"Acharya, what if I need the middle part instead of the entry scroll?"}
 ```
 
 - `mood`: how the line is said. It sets the speaker's face and the voice.
 - `shot`: `two`, `close`, `idea` or `wide`. See Camera. **Whoever speaks is always in the picture.**
 - `react`: a silent moment on somebody's face, after a line that lands hard. This is the only way to show a listener alone.
-- `step`: which part of the story the line belongs to: trouble, drawn, same, wonder, why, fix, change, smile.
+- `step`: what the line does: trouble, try, idea, name, match, doubt, catch, smile.
 - `narrate`: one opening line. The characters get the last word, never the narrator.
 - `near` and `reacts` are worked out by `repair`: who somebody walks up to, and what shows on the listener's face.
 
@@ -78,7 +85,7 @@ The model decides **who, where, what, mood and whose face matters**. It never wr
 `script.js` repairs bad scripts instead of failing. A film must always play:
 - Nobody speaks, is spoken to or reacts before we have watched them walk in. Missing entrances are added, late ones moved up.
 - Unknown character: drop the beat. Unknown place: the hall. Unknown mood: `neutral`. Unknown shot: `two`.
-- `idea` is used once, on the first `why` line. A `narrate` after the first line is dropped. At most three `react`.
+- `idea` is used once, on the `name` line. A `narrate` after the first line is dropped. At most three `react`.
 - More than 16 spoken lines: stop there.
 
 ## The film engine
@@ -114,7 +121,7 @@ before a line depends on its mood: anger answers at once, sadness takes a moment
 
 **Voice follows mood.** Bulbul takes pace and loudness, so sad is slower and softer, anger louder and faster.
 
-**Places.** Hall (done), garden, riverbank, war camp. Drawn with `Pen`, same floor line, one file each in `web/engine/places/`.
+**Places.** Hall, garden, kitchen, war camp, riverbank. Drawn with `Pen`, same floor line, one file each in `web/engine/places/`.
 
 **Film (`film.js`).** States: loading, playing, paused, ended. Fetch the next two lines of audio while the current one
 plays. If audio fails, `mime` the line and carry on. Title card first, with a small "a new story" label, which also
@@ -138,7 +145,8 @@ the interrupted line from its beginning, then carries on.
 
 | Endpoint | In | Out |
 |---|---|---|
-| `POST /api/story` | `topic`, `about` (optional line about the user), `language` | the script, one JSON object per line |
+| `POST /api/film` | `topic`, `about` (optional line about the user) | one JSON object per line: `ideas`, `draft`, `story`, `screenplay`, `line`, `script`, or `error` |
+| `POST /api/ready` | | `key`: whether a key is available |
 | `POST /api/route` | `question`, `exclude` (guru ids on stage) | `teacher` |
 | `POST /api/ask` | `teacher`, `question`, `soFar`, `about`, `language` | `{mood,text}` lines |
 | `POST /api/speak` | `who`, `text`, `mood`, `language` | mp3 |
@@ -147,18 +155,19 @@ the interrupted line from its beginning, then carries on.
 
 **A story takes three passes**, all in `server/story.mjs`, and Sarvam writes every word. Never hand-write or hand-fix a script:
 if a film is weak, fix the instructions.
-1. **Story** (`sarvam-105b`, which thinks first, 20 to 40 seconds). It starts from what somebody is known for in the epic
-   and a trouble it gives them. Early on, someone says a technology has the very same trouble, and they talk it through.
-   Three writers start together, and an editor call picks the clearest. This is where a film is won or lost.
-2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). Entrances, exits, what every line must do, what each
-   person feels, moods, shots, and the story's own words for each line. Three attempts, the one that breaks the fewest
-   rules is used, then `repair`.
-3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character says the story's
-   words their own way, knowing only their part and what has been said aloud so far.
+1. **Story** (`sarvam-105b`, which thinks first, 25 to 45 seconds). It works out the teaching first: the problem, how it
+   works, and the catch. Then it finds somebody who has the same problem today, solved by the same moves, and writes the
+   scene line by line. Three writers start together, each with a different idea and a different company of characters, and
+   an editor call picks the one that teaches best. This is where a film is won or lost.
+2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). The director's notes on every numbered line: step, mood,
+   shot, what they feel, silent reactions, and a funny credit for each of the cast. `direct()` puts the notes on the
+   writer's lines, so nothing the writer wrote can get lost. Then `repair`.
+3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character says the
+   writer's line their own way, knowing only their part and what has been said aloud so far.
 
-**A stranger must follow it at first hearing.** `stranger()` reads only the spoken lines and says who wants what, what they
-learned and what confused them. `npm run stories` prints it. Never film a script before a person has read it and
-understood it. No repeated routines, no lists to remember, and don't save the technology for the end.
+**The film must teach.** After it, a stranger can say what problem the technology solves, how, and what the catch is.
+One comparison per film, every part matched aloud, and the technology named by line 9. Never put an example line in an
+instruction: the model copies it into every film.
 
 The title card must make the wait pleasant and honest.
 
@@ -196,6 +205,12 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 - Look at the result: screenshot new drawings and camera framings before calling them done.
 - Run `npm test` before every commit.
 
+## Where it will live
+
+A static site on Cloudflare, later. Sarvam accepts calls straight from the browser, so no server is needed. Until then:
+keep `story.mjs` and `sarvam.mjs` free of Node-only modules where possible, and keep the film deterministic
+(`render(t)`), so that saving a film as MP4 can happen in the browser too.
+
 ## Verified, and not
 
 - Verified: front-view drawing, preview page, server and stream parsing. `npm run check` passes against the real
@@ -210,12 +225,12 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 4. **Film from the sample file:** stage, walking, camera, pause and resume, with real voices.
    *Done when `three-finger-tray.json` plays from title to end and feels like a scene.*
 5. **Written stories:** `/api/story`, and `npm run stories`, which writes scripts for ten topics to `tmp/stories/` as
-   readable text. Read them and fix the prompts before touching the interface. The writer works; the endpoint is to do.
+   readable text. Read them and fix the prompts before touching the interface. Done.
    Topics: why AI chats forget, one-time passwords, APIs, the cloud, encryption, caching, AI making things up,
    AI agents, how search finds things, why apps need updates.
-6. **`web/index.html`:** topic, language, optional line about you, then the film.
+6. **`web/index.html`:** topic, language, optional line about you, then the film. Done, except the language and the line about you.
 7. **The pop-up**, as specified above.
-8. **Garden, riverbank, war camp.** Until then, every place falls back to the hall.
+8. **Garden, riverbank, war camp,** and a kitchen. Done.
 9. **Hindi, Tamil and Kannada,** chosen before the film starts.
 10. **Saved films** in `web/samples/`, with script and audio, playable without a key.
 11. **"That was slop" button:** saves the topic, script or answer, and language, for product feedback to Sarvam.
