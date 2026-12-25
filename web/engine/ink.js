@@ -124,6 +124,17 @@ export class Pen {
 
   raw(s) { this.out.push(s); return this; }
 
+  // While fn runs, every point goes through map first. Used to turn heads.
+  bend(map, fn) {
+    const before = this.map;
+    this.map = map;
+    fn();
+    this.map = before;
+    return this;
+  }
+
+  bent(p) { return this.map ? p.map(this.map) : p; }
+
   group(attrs, fn) {
     this.raw(`<g ${attrs}>`);
     fn();
@@ -132,7 +143,7 @@ export class Pen {
 
   // One or more parts that share a single outline.
   blob(parts, color, w = this.line) {
-    const list = typeof parts[0][0] === 'number' ? [parts] : parts;
+    const list = (typeof parts[0][0] === 'number' ? [parts] : parts).map((p) => this.bent(p));
     if (w) {
       const d = list.map((p) => toPath(this.shake(p))).join('');
       this.raw(`<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${f(w * 1.7)}" stroke-linejoin="round"/>`);
@@ -141,18 +152,18 @@ export class Pen {
     return this;
   }
 
-  flat(p, color, extra = '') { return this.raw(`<path d="${toPath(this.shake(p, this.wobble * 0.6))}" fill="${color}" ${extra}/>`); }
+  flat(p, color, extra = '') { return this.raw(`<path d="${toPath(this.shake(this.bent(p), this.wobble * 0.6))}" fill="${color}" ${extra}/>`); }
 
   // Draw something, clipped to a shape.
   within(p, fn) {
     const id = `${this.uid}-${this.ids++}`;
-    this.raw(`<clipPath id="${id}"><path d="${toPath(p)}"/></clipPath>`);
+    this.raw(`<clipPath id="${id}"><path d="${toPath(this.bent(p))}"/></clipPath>`);
     return this.group(`clip-path="url(#${id})"`, fn);
   }
 
   // Brush stroke: fat in the middle, tapering at the ends.
   stroke(points, w = this.line, color = INK, taper = 0.35) {
-    const c = this.shake(spline(points, false, 5), this.wobble * 0.5), n = c.length, L = [], R = [];
+    const c = this.shake(this.bent(spline(points, false, 5)), this.wobble * 0.5), n = c.length, L = [], R = [];
     for (let i = 0; i < n; i++) {
       const a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)];
       const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = i / (n - 1);

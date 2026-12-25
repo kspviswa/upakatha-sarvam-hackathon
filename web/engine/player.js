@@ -4,9 +4,9 @@ import { draw } from './rig.js';
 import { rng, hash } from './ink.js';
 
 const cache = new Map();
-const picture = (look, pose) => {
-  const k = `${look.id}/${pose}`;
-  if (!cache.has(k)) cache.set(k, draw(look, pose));
+const picture = (look, pose, turn) => {
+  const k = `${look.id}/${pose}/${turn}`;
+  if (!cache.has(k)) cache.set(k, draw(look, pose, { turn }));
   return cache.get(k);
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,8 +15,9 @@ let ctx; // one AudioContext, created on the first user gesture
 export const audio = () => (ctx ??= new (window.AudioContext || window.webkitAudioContext)());
 
 export class Actor {
-  constructor(el, look, pose = 'neutral') {
+  constructor(el, look, pose = 'neutral', turn = 0) {
     this.el = el;
+    this.turn = turn;
     el.classList.add('actor');
     this.cast(look, pose);
     this.blink();
@@ -31,7 +32,7 @@ export class Actor {
   pose(name, force = false) {
     if (name === this.current && !force) return;
     this.current = name;
-    this.el.innerHTML = picture(this.look, name);
+    this.el.innerHTML = picture(this.look, name, this.turn);
     this.mouths = [...this.el.querySelectorAll('.m')];
     this.open = this.el.querySelector('.eyes-open');
     this.shut = this.el.querySelector('.eyes-shut');
@@ -39,6 +40,13 @@ export class Actor {
     this.el.classList.remove('snap');
     void this.el.offsetWidth; // restart the squash
     this.el.classList.add('snap');
+  }
+
+  // -1 faces screen left, 0 faces the viewer, 1 faces screen right
+  face(turn) {
+    if (turn === this.turn) return;
+    this.turn = turn;
+    this.pose(this.current, true);
   }
 
   // 0 = resting mouth, 3 = wide open

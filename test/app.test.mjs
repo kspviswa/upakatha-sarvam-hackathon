@@ -33,6 +33,23 @@ test('every character draws every pose, the same way each time', () => {
     assert.equal(svg, draw(look, pose));
   }
 });
+test('every character can turn both ways, and front is the default', () => {
+  for (const look of Object.values(cast.looks)) for (const pose of Object.keys(POSES)) {
+    const [left, front, right] = [-1, 0, 1].map((turn) => draw(look, pose, { turn }));
+    assert.equal(front, draw(look, pose));
+    assert.equal(new Set([left, front, right]).size, 3, `${look.id}/${pose}`);
+    for (const svg of [left, right]) {
+      assert.ok(!/NaN|undefined/.test(svg), `${look.id}/${pose}`);
+      for (const c of ['m m0', 'm m3', 'eyes-shut']) assert.ok(svg.includes(c));
+      // clip ids must not clash with the front view on the same page
+      for (const [, id] of svg.matchAll(/<clipPath id="([^"]+)"/g)) assert.ok(!front.includes(`"${id}"`));
+    }
+  }
+});
+test('strong feelings each have their own face', () => {
+  const faces = ['neutral', 'curious', 'happy', 'angry', 'warning', 'sad', 'fear'].map(poseFor);
+  assert.equal(new Set(faces).size, faces.length);
+});
 test('every mood has a pose and every angle has a teacher', () => {
   for (const m of Object.keys(MOODS)) assert.ok(POSES[poseFor(m)]);
   assert.ok(POSES[poseFor('made up')]);

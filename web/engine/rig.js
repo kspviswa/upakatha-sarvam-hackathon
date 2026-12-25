@@ -12,10 +12,34 @@ export const POSES = {
   delight: { L: [[84, 344], [62, 276], 'open'], R: [[336, 344], [358, 276], 'open'], brow: -7, mouth: 'grin', gaze: [0, 0], eyes: 'happy', hop: -8 },
   stern: { L: [[98, 372], [142, 398], 'fist'], R: [[322, 356], [334, 284], 'point'], brow: 11, mouth: 'frown', gaze: [0, 2] },
   lean: { L: [[118, 374], [148, 408], 'rest'], R: [[352, 362], [324, 292], 'cup'], brow: -3, uneven: 5, mouth: 'smirk', gaze: [7, 1], tilt: 7, lean: 5 },
+  sad: { L: [[126, 380], [182, 420], 'rest'], R: [[294, 380], [238, 424], 'rest'], brow: 0, worry: 11, mouth: 'sad', gaze: [0, 5], lid: 8, tilt: 5, drop: 5 },
+  afraid: { L: [[108, 366], [146, 318], 'open'], R: [[312, 366], [274, 318], 'open'], brow: -7, worry: 9, mouth: 'wobble', gaze: [0, 0], wide: 1.22, lean: -4 },
+  angry: { L: [[88, 362], [132, 400], 'fist'], R: [[336, 366], [326, 300], 'fist'], brow: 17, mouth: 'grit', gaze: [0, 2], lean: 3, flush: true },
 };
 
 const HX = 210, HY = 212;
 const mirror = (p) => p.map(([x, y]) => [2 * HX - x, y]);
+
+// Turning: features slide around the head as if it were a cylinder. The middle moves most and
+// the edges stay put, so the far side narrows and the near side opens up by itself.
+const around = (turn, shift, radius) => (turn ? ([x, y]) => {
+  const d = (x - HX) / radius;
+  return [x + turn * shift * Math.max(0, 1 - d * d), y];
+} : null);
+
+// Poses are written for the right-hand side. Turned left, the arms swap and the tilt, lean and
+// gaze reverse, but clothes and props stay on the side they belong to.
+function aim(pose, turn) {
+  if (!turn) return pose;
+  const flip = ([el, ha, kind]) => [...mirror([el, ha]), kind];
+  const left = turn < 0;
+  return {
+    ...pose, lead: turn,
+    L: left ? flip(pose.R) : pose.L, R: left ? flip(pose.L) : pose.R,
+    gaze: [turn * (Math.abs(pose.gaze[0]) * 0.6 + 5), pose.gaze[1]],
+    tilt: turn * (pose.tilt || 0), lean: turn * (pose.lean || 0),
+  };
+}
 
 function hand(kind, at, from, side) {
   const a = Math.atan2(at[1] - from[1], at[0] - from[0]);
@@ -69,7 +93,7 @@ function arm(p, ch, pose, side) {
     const n = ch.bangles || 1;
     for (let i = 0; i < n; i++) band(p, ha[0] - u[0] * (9 + i * 8), ha[1] - u[1] * (9 + i * 8), ang, w * 0.86 + 2.4, n > 1 ? 2.6 : 5, i % 2 ? ch.accent : ch.metal);
     if (ch.held === 'dice' && kind === 'rest' && side < 0 && ha[1] > 415) dice(p, ha[0] + 2, ha[1] + 26);
-    if (ch.held === 'dice' && kind === 'open' && side > 0) dice(p, ha[0] + 18, ha[1] - 44);
+    if (ch.held === 'dice' && kind === 'open' && side === (pose.lead || 1) && !pose.wide) dice(p, ha[0] + side * 18, ha[1] - 44);
   });
 }
 
@@ -185,8 +209,14 @@ const headShape = (ch) => spline(ch.face === 'sharp'
   ? [[HX, 298], [HX - 38, 286], [HX - 74, 254], [HX - 96, 214], [HX - 96, 172], [HX - 70, 136], [HX, 122], [HX + 70, 136], [HX + 96, 172], [HX + 96, 214], [HX + 74, 254], [HX + 38, 286]]
   : [[HX, 300], [HX - 46, 292], [HX - 84, 264], [HX - 101, 222], [HX - 98, 174], [HX - 70, 136], [HX, 122], [HX + 70, 136], [HX + 98, 174], [HX + 101, 222], [HX + 84, 264], [HX + 46, 292]], true);
 
-function ears(p, ch) {
-  for (const s of [-1, 1]) {
+// Turned, the far ear is hidden and the near one sits further in, with hair behind it.
+function sideHair(p, ch, turn) {
+  const X = (u) => HX - turn * u;
+  p.blob(spline([[X(99), 176], [X(82), 178], [X(74), 204], [X(78), 236], [X(88), 262], [X(99), 250], [X(104), 214]], true), ch.hair, 3);
+}
+
+function ears(p, ch, sides = [-1, 1]) {
+  for (const s of sides) {
     p.blob(ellipse(HX + s * 99, 222, 14, 18, s * 0.2), ch.skin, 4.6);
     p.stroke([[HX + s * 101, 212], [HX + s * 106, 221], [HX + s * 100, 230]], 2.6, INK, 0.3);
     p.blob(ellipse(HX + s * 103, 247, 8.5, 9), ch.metal, 3.2);
@@ -196,7 +226,10 @@ function ears(p, ch) {
 }
 
 function eyes(p, ch, pose) {
-  const y = 214, e = ch.eye || {}, w = e.w || 22, up = e.up || 15, dn = e.dn || 10, r = e.r || 10.5;
+  const y = 214, e = { ...ch.eye }, big = pose.wide || 1, droop = pose.lid && !(e.lid > pose.lid);
+  const w = e.w || 22, up = (e.up || 15) * big, dn = (e.dn || 10) * big, r = (e.r || 10.5) * (pose.wide ? 0.8 : 1);
+  if (pose.lid) e.lid = Math.max(e.lid || 0, pose.lid);
+  if (pose.wide) e.lid = 0;
   const happy = pose.eyes === 'happy';
   if (!happy) p.group('class="eyes-open"', () => {
     for (const s of [-1, 1]) {
@@ -209,10 +242,11 @@ function eyes(p, ch, pose) {
         if (e.iris) p.dot(gx, gy, r * 0.55, INK);
         p.dot(gx - 3.4, gy - 4, r * 0.3, '#FFFDF6');
         p.dot(gx + 3, gy + 3.4, r * 0.15, '#FFFDF6');
-        if (e.lid) p.flat([P(-w - 6, -up - 12), P(w + 8, -up - 12), P(w + 8, -up + e.lid - 2), P(-w - 6, -up + e.lid + 3)], ch.skin);
+        if (droop) p.flat([P(-w - 6, -up - 12), P(w + 8, -up - 12), P(w + 8, -up + e.lid + 6), P(-w - 6, -up + e.lid - 4)], ch.skin);
+        else if (e.lid) p.flat([P(-w - 6, -up - 12), P(w + 8, -up - 12), P(w + 8, -up + e.lid - 2), P(-w - 6, -up + e.lid + 3)], ch.skin);
       });
       const l = e.lid ? -up + e.lid + 1 : 0;
-      p.stroke(e.lid ? [P(-w - 1, l + 3), P(0, l), P(w + 9, l - 6)] : [P(-w - 1, 3), P(-w * 0.4, -up * 0.9), P(w * 0.35, -up - 1), P(w, -4), P(w + (e.wing || 7), -9)], 6.4, INK, 0.3);
+      p.stroke(droop ? [P(-w + 1, l - 5), P(0, l), P(w + 5, l + 8)] : e.lid ? [P(-w - 1, l + 3), P(0, l), P(w + 9, l - 6)] : [P(-w - 1, 3), P(-w * 0.4, -up * 0.9), P(w * 0.35, -up - 1), P(w, -4), P(w + (e.wing || 7), -9)], 6.4, INK, 0.3);
       if (e.lash) [[0.55, -0.96], [0.95, -0.5]].forEach(([a, b]) => p.stroke([P(w * a, up * b), P(w * a + 5, up * b - 5), P(w * a + 11, up * b - 8)], 3.4, INK, 0.3));
     }
   });
@@ -226,11 +260,11 @@ function eyes(p, ch, pose) {
 }
 
 function brows(p, ch, pose) {
-  const k = pose.brow, w = ch.browW || 7, base = 184 + (ch.browY || 0);
+  const k = pose.brow, sad = pose.worry || 0, w = ch.browW || 7, base = 184 + (ch.browY || 0);
   for (const s of [-1, 1]) {
     const lift = (s > 0 ? -(pose.uneven || 0) : 0) + (ch.arch && s > 0 ? -ch.arch : 0) + (k < 0 ? k : 0);
     const inn = k > 0 ? k : 0, cx = HX + s * 43;
-    p.stroke([[cx - s * 25, base + 4 + inn + lift], [cx - s * 4, base - 5 + inn * 0.35 + lift], [cx + s * 25, base + 3 - inn * 0.4 + lift]], w, ch.brow || ch.hair, 0.3);
+    p.stroke([[cx - s * 25, base + 4 + inn + lift - sad], [cx - s * 4, base - 5 + inn * 0.35 + lift + sad * 0.2], [cx + s * 25, base + 3 - inn * 0.4 + lift + sad * 0.7]], w, ch.brow || ch.hair, 0.3);
   }
 }
 
@@ -253,7 +287,7 @@ function beard(p, ch) {
 
 function mouths(p, ch, pose) {
   const y = ch.beard === 'long' || ch.beard === 'full' ? 268 : 264;
-  const rest = { smile: [[-20, -4], [0, 6], [20, -4]], flat: [[-12, 1], [0, 2], [13, 0]], frown: [[-17, 6], [0, -3], [17, 6]], smirk: [[-16, 3], [3, 6], [22, -7]], grin: null }[pose.mouth];
+  const rest = { smile: [[-20, -4], [0, 6], [20, -4]], flat: [[-12, 1], [0, 2], [13, 0]], frown: [[-17, 6], [0, -3], [17, 6]], smirk: [[-16, 3], [3, 6], [22, -7]], sad: [[-15, 7], [0, -2], [15, 7]], wobble: [[-19, 3], [-10, -3], [0, 3], [10, -3], [19, 3]] }[pose.mouth];
   const open = (w, h, tongue) => {
     const m = spline([[HX - w, y - h * 0.35], [HX - w * 0.4, y - h * 0.55], [HX + w * 0.4, y - h * 0.55], [HX + w, y - h * 0.35], [HX + w * 0.62, y + h * 0.6], [HX, y + h], [HX - w * 0.62, y + h * 0.6]], true, 4);
     p.blob(m, '#7A1F2B', 3.4);
@@ -262,7 +296,15 @@ function mouths(p, ch, pose) {
       if (tongue) p.flat(ellipse(HX, y + h, w * 0.58, h * 0.55), '#F28F8F');
     });
   };
-  p.group('class="m m0"', () => (rest ? p.stroke(rest.map(([a, b]) => [HX + a, y + b]), 5, INK, 0.35) : open(23, 17, true)));
+  const grit = () => { // clenched teeth
+    const m = spline([[HX - 22, y - 3], [HX - 14, y - 9], [HX, y - 7], [HX + 14, y - 9], [HX + 22, y - 3], [HX + 19, y + 8], [HX, y + 6], [HX - 19, y + 8]], true, 4);
+    p.blob(m, '#FFFDF6', 3.4);
+    p.within(m, () => {
+      p.stroke([[HX - 24, y], [HX, y - 1], [HX + 24, y]], 2.4, INK, 0.8);
+      [-11, 0, 11].forEach((x) => p.stroke([[HX + x, y - 10], [HX + x, y], [HX + x, y + 9]], 2, INK, 0.8));
+    });
+  };
+  p.group('class="m m0"', () => (rest ? p.stroke(rest.map(([a, b]) => [HX + a, y + b]), 5, INK, 0.35) : pose.mouth === 'grit' ? grit() : open(23, 17, true)));
   p.group('class="m m1" style="display:none"', () => open(11, 6, false));
   p.group('class="m m2" style="display:none"', () => open(16, 12, true));
   p.group('class="m m3" style="display:none"', () => open(21, 18, true));
@@ -377,33 +419,47 @@ function mark(p, ch) {
   if (ch.mark === 'ash') [162, 171, 180].forEach((y) => p.stroke([[HX - 20, y + 1], [HX, y - 1], [HX + 20, y + 1]], 4, '#FFFDF6', 0.5));
 }
 
-export function draw(ch, poseName = 'neutral', { bare = false } = {}) {
-  const pose = POSES[poseName];
-  const p = new Pen(hash(ch.id + poseName));
-  const tilt = pose.tilt || 0;
+// turn: -1 faces screen left, 0 faces the viewer, 1 faces screen right.
+export function draw(ch, poseName = 'neutral', { bare = false, turn = 0 } = {}) {
+  const pose = aim(POSES[poseName], turn);
+  const p = new Pen(hash(ch.id + poseName + (turn || '')));
+  const tilt = pose.tilt || 0, drop = pose.drop || 0;
+  const face = around(turn, 33, 108), top = around(turn, 25, 114), chest = around(turn, 11, 76);
+  const headAt = `translate(${turn * 8} ${drop}) `;
+  const move = turn || drop ? headAt : '';
+  // A turned beard falls over the shoulder, unless a hand is up at the face.
+  const beardOver = turn && ch.beard && !['chin', 'cup'].includes((turn < 0 ? pose.L : pose.R)[2]) && !pose.wide;
+  const arms = () => [-1, 1].forEach((side) => arm(p, ch, pose, side));
   p.group(`class="who" transform="translate(0 ${pose.hop || 0}) rotate(${pose.lean || 0} ${HX} 520)"`, () => {
     p.group('class="breath"', () => {
       backProps(p, ch);
-      p.group(`transform="rotate(${tilt} ${HX} 290)"`, () => backHair(p, ch));
-      body(p, ch);
-      p.group(`class="head" transform="rotate(${tilt} ${HX} 290)"`, () => {
-        ears(p, ch);
-        const h = headShape(ch);
-        p.blob(h, ch.skin, 5.2);
-        [-1, 1].forEach((s) => p.flat(ellipse(HX + s * 66, 241, 13, 8), ch.blush || '#F28F6B', 'opacity=".55"'));
-        beard(p, ch);
-        hairFront(p, ch);
-        mark(p, ch);
-        eyes(p, ch, pose);
-        brows(p, ch, pose);
-        p.stroke([[HX - 3, 226], [HX - 9, 238], [HX + 1, 241]], 3.8, INK, 0.35);
-        if (ch.nosering) p.blob(ellipse(HX - 11, 243, 4.6, 5), ch.metal, 2);
-        mouths(p, ch, pose);
-        moustache(p, ch);
-        crown(p, ch);
+      p.group(`transform="${turn ? `translate(${turn * -5} ${drop}) ` : move}rotate(${tilt} ${HX} 290)"`, () => backHair(p, ch));
+      p.bend(chest, () => body(p, ch));
+      if (beardOver) arms();
+      p.group(`class="head" transform="${move}rotate(${tilt} ${HX} 290)"`, () => {
+        if (!turn) ears(p, ch);
+        p.bend(face, () => {
+          p.blob(headShape(ch), ch.skin, 5.2);
+          [-1, 1].forEach((s) => p.flat(ellipse(HX + s * 66, 241, 13, 8), pose.flush ? '#E0452F' : ch.blush || '#F28F6B', 'opacity=".55"'));
+          beard(p, ch);
+        });
+        p.bend(top, () => hairFront(p, ch));
+        if (turn) {
+          sideHair(p, ch, turn);
+          p.group(`transform="translate(${turn * 17} 0)"`, () => ears(p, ch, [-turn]));
+        }
+        p.bend(face, () => {
+          mark(p, ch);
+          eyes(p, ch, pose);
+          brows(p, ch, pose);
+          p.stroke(turn ? [[HX + turn * 2, 222], [HX + turn * 13, 239], [HX, 242]] : [[HX - 3, 226], [HX - 9, 238], [HX + 1, 241]], 3.8, INK, 0.35);
+          if (ch.nosering) p.blob(ellipse(HX - 11, 243, 4.6, 5), ch.metal, 2);
+          mouths(p, ch, pose);
+          moustache(p, ch);
+        });
+        p.bend(top, () => crown(p, ch));
       });
-      arm(p, ch, pose, -1);
-      arm(p, ch, pose, 1);
+      if (!beardOver) arms();
     });
   });
   const g = p.toString();

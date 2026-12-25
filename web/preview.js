@@ -34,8 +34,8 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 const $ = (s) => document.querySelector(s);
 const stage = $('.stage');
 stage.insertAdjacentHTML('afterbegin', hall());
-const teacher = new Actor($('.teacher'), cast.looks.drona);
-const seeker = new Actor($('.seeker'), cast.looks[SCENE.ask.who]);
+const teacher = new Actor($('.teacher'), cast.looks.drona, 'neutral', 1);
+const seeker = new Actor($('.seeker'), cast.looks[SCENE.ask.who], 'neutral', -1);
 let run;
 
 async function line(actor, who, mood, text, signal) {
@@ -76,7 +76,7 @@ for (const [id, t] of Object.entries(cast.teachers)) {
 const pick = $('#who');
 for (const c of Object.values(cast.looks)) pick.add(new Option(c.name, c.id));
 const sheet = () => {
-  $('.sheet').innerHTML = Object.keys(POSES).map((p) => `<figure>${draw(cast.looks[pick.value], p)}<figcaption>${p}</figcaption></figure>`).join('');
+  $('.sheet').innerHTML = [[0, 'front'], [-1, 'left'], [1, 'right']].map(([turn, side]) => `<h3>${side}</h3>${Object.keys(POSES).map((p) => `<figure>${draw(cast.looks[pick.value], p, { turn })}<figcaption>${p}</figcaption></figure>`).join('')}`).join('');
 };
 pick.onchange = sheet;
 sheet();

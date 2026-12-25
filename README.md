@@ -42,8 +42,8 @@ All three calls live in [`server/sarvam.mjs`](server/sarvam.mjs).
 
 ## How the animation works
 
-There are no image files. `web/engine/rig.js` draws every character from plain data, in one of six fixed
-poses, with a hand-inked line. The same input always gives the same picture. Each spoken line carries a
+There are no image files. `web/engine/rig.js` draws every character from plain data, in one of nine fixed
+poses, facing left, right or the viewer, with a hand-inked line. The same input always gives the same picture. Each spoken line carries a
 mood, and that mood picks the pose, so the face matches the voice.
 
 A cast is a swappable pack (`web/casts/`). The engine doesn't know who the characters are.
