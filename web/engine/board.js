@@ -32,7 +32,9 @@ const INSIDE = /^((is|are|sits?|lives?|runs?|goes|stored|kept|packed)\s+)?(in|in
 export function sketch(show, names, text) {
   const low = ` ${text.toLowerCase()} `, draw = [], put = new Set();
   // a part that has a name but no drawing of its own is a plain box
-  const known = (k) => kindOf(k) || (names?.[k] ? `part#${String(k).toLowerCase().replace(/\W+/g, '_')}` : null);
+  // and a plain box without a name says nothing, so it stays out
+  const blank = (id) => /^part(#|$)/.test(id || '') && !Object.keys(names || {}).some((n) => kindOf(n) === id);
+  const known = (k) => (blank(kindOf(k)) ? null : kindOf(k)) || (names?.[k] ? `part#${String(k).toLowerCase().replace(/\W+/g, '_')}` : null);
   const called = (id) => short(Object.entries(names || {}).find(([k]) => known(k) === id)?.[1] || (id.includes('#') ? '' : id.replace(/_/g, ' ')), 3);
   const find = (list) => list.map((w) => w.toLowerCase()).filter((w) => w.length > 2).sort((x, y) => y.length - x.length).find((w) => low.includes(w));
   const see = (id, inside) => { if (put.has(id) && !inside) return; put.add(id); const label = called(id); draw.push({ op: 'put', id, label, inside, on: find([label, ...label.split(' '), ...id.split(/[_#]/)]) }); };

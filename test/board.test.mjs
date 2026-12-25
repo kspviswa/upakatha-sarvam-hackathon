@@ -8,6 +8,7 @@ test('the model may be loose with names, and nothing unknown is drawn', () => {
   assert.equal(kindOf('k8s'), 'kubernetes');
   assert.equal(kindOf('lentil soup'), null);
   assert.deepEqual(sketch([['soup', 'boils', 'nothing'], null, 'x'], {}, 'text'), []);
+  assert.deepEqual(sketch([['part', 'is', 'cross']], {}, 'text'), []); // a box nobody named
 });
 
 test('who does what to what becomes drawings, on the words that name them', () => {

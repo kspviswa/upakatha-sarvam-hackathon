@@ -1,5 +1,6 @@
 // main.js: the way in. Pick a topic, watch the film being made, take a seat, watch the film.
 import { Actor, CSS, audio } from './engine/player.js';
+import { draw } from './engine/rig.js';
 import { Film, FILM_CSS } from './engine/film.js';
 import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
@@ -15,6 +16,11 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 const $ = (s, from = document) => from.querySelector(s);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const { looks } = cast, making = $('#making'), show = $('#show');
+// the little picture in the browser's tab: Krishna, drawn like everybody else
+const badge = Object.assign(document.createElement('template'), { innerHTML: draw(looks.krishna, 'explain') }).content.firstElementChild;
+for (const [k, v] of [['viewBox', '50 14 320 320'], ['width', 128], ['height', 128]]) badge.setAttribute(k, v);
+badge.insertAdjacentHTML('afterbegin', '<rect x="50" y="14" width="320" height="320" rx="72" fill="#F6A800"/><style>.m:not(.m0),.eyes-shut{display:none}</style>');
+document.head.append(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/svg+xml', href: `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(badge))}` }));
 const boxes = (busy = []) => { const free = ['bhishma', 'draupadi', 'shakuni', 'drona', 'yudhishthira', 'arjuna', 'balarama'].filter((id) => !busy.includes(id)).map((id) => looks[id]); return [free.slice(0, 2), free.slice(2, 4)]; };
 const scene = (name) => { document.body.dataset.scene = name; $('#home').hidden = name !== 'home'; making.hidden = name !== 'making'; show.hidden = name !== 'show'; };
 
@@ -27,7 +33,7 @@ const players = [['krishna', -94, 1, 'explain'], ['subhadra', 1096, -1, 'delight
 });
 function layFront() {
   const front = $('.front'), W = front.clientWidth, tall = innerHeight * 0.92, small = W <= 640, unit = small ? W / 1090 : Math.min(1.1, W / 1300, tall / 1060);
-  const H = 1060 * unit + (small ? 330 : 0);
+  const H = 1060 * unit + (small ? 346 : 0);
   front.style.setProperty('--front', `${H}px`);
   front.style.setProperty('--opening', `${1000 * unit}px`);
   const x = W / 2, y = 196 * unit + 310 * unit;
