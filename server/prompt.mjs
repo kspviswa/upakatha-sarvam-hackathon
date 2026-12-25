@@ -1,5 +1,4 @@
-// The basic prompt that ships with the public repo. It is complete enough to run the app.
-// Set PROMPT_PACK to a module that exports build() to use a different one.
+// Builds the instructions sent to 105B.
 import { ANGLES } from '../web/casts/mahabharata/cast.js';
 import { MOODS } from '../web/engine/moods.js';
 
@@ -10,7 +9,7 @@ const LEVELS = {
   challenger: 'knows the basics and wants the hard questions answered',
 };
 
-function build({ cast, teacher, seeker, question, about, history = [], language = 'en-IN' }) {
+export function buildPrompt({ cast, teacher, seeker, question, about, history = [], language = 'en-IN' }) {
   const t = cast.teachers[teacher], s = cast.seekers[seeker], angle = ANGLES[t.angle];
   const system = `You are ${cast.looks[teacher].name} from the Mahabharata, teaching a modern learner about technology.
 Manner: ${t.manner}
@@ -28,7 +27,3 @@ Allowed moods: ${Object.keys(MOODS).join(', ')}.`;
     { role: 'user', content: question },
   ];
 }
-
-const pack = process.env.PROMPT_PACK ? await import(new URL(process.env.PROMPT_PACK, `file://${process.cwd()}/`)) : null;
-export const buildPrompt = pack?.build || build;
-export { build as basicPrompt };

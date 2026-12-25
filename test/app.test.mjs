@@ -19,7 +19,7 @@ const fake = http.createServer(async (req, res) => {
 await new Promise((r) => fake.listen(0, r));
 process.env.SARVAM_BASE_URL = `http://localhost:${fake.address().port}`;
 process.env.SARVAM_API_KEY = 'server-secret';
-delete process.env.ALLOW_SERVER_KEY; delete process.env.SARVAM_TTS_MODEL; delete process.env.PROMPT_PACK;
+delete process.env.ALLOW_SERVER_KEY; delete process.env.SARVAM_TTS_MODEL;
 const { server } = await import('../server/index.mjs');
 await new Promise((r) => server.listen(0, r));
 const post = (p, body, key = 'visitor') => fetch(`http://localhost:${server.address().port}/api/${p}`, { method: 'POST', headers: key ? { 'x-sarvam-key': key } : {}, body: JSON.stringify(body) });

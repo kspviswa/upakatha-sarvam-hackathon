@@ -120,8 +120,7 @@ the interrupted line from its beginning, then carries on.
 | `POST /api/ask` | `teacher`, `question`, `soFar`, `about`, `language` | `{mood,text}` lines |
 | `POST /api/speak` | `who`, `text`, `mood`, `language` | mp3 |
 
-`server/prompt.mjs` should export two builders, `story()` and `answer()`. `PROMPT_PACK` replaces both. Update the
-tests and `scripts/check.mjs` to match.
+`server/prompt.mjs` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
 Basic story prompt must ask for: someone who wants something, the idea turning up through what happens and not
 through a lecture, one plain statement of the idea in the second half, humour from character, and an ending with a

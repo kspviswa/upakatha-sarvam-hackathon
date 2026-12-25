@@ -52,11 +52,6 @@ A cast is a swappable pack (`web/casts/`). The engine doesn't know who the chara
 
 Visitors bring their own Sarvam key. It is sent with each request, used once, and never stored or logged.
 
-## Prompt pack
-
-This repo runs on the basic prompt in `server/prompt.mjs`. The hosted demo may load a separate, private
-prompt pack through `PROMPT_PACK`. Everything else is the code you see here.
-
 ## Licence
 
 [Creative Commons BY-NC 4.0](LICENSE), for everything in this repo: code, characters, stories and audio.
