@@ -1,4 +1,4 @@
-// Serves web/ and three small endpoints. Visitors can bring their own key in the
+// Serves web/ and a few small endpoints. Visitors can bring their own key in the
 // x-sarvam-key header; it is used for that one request and never stored or logged.
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { route, answer, speak, LANGUAGES } from './sarvam.mjs';
 import { buildPrompt } from './prompt.mjs';
+import { tell } from './story.mjs';
 import { cast, ANGLES, teacherFor, voiceOf } from '../web/casts/mahabharata/cast.js';
 
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
@@ -20,6 +21,20 @@ const json = (res, code, o) => res.writeHead(code, { 'content-type': 'applicatio
 const pickKey = (req) => req.headers['x-sarvam-key'] || (process.env.ALLOW_SERVER_KEY === '1' ? process.env.SARVAM_API_KEY : '');
 
 const api = {
+  // Does this visitor need to bring a key?
+  async ready(req, res) { json(res, 200, { key: !!pickKey(req) }); },
+  // Writes a film. Streams one JSON object per line, for every piece of work as it is finished.
+  async film(req, res, b, opt) {
+    const key = pickKey(req), topic = String(b.topic || '').trim().slice(0, 200);
+    if (!topic) return json(res, 400, { error: 'No topic was given' });
+    if (!key) return json(res, 401, { error: 'A Sarvam API key is needed' });
+    res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+    const on = (event) => res.write(JSON.stringify(event) + '\n');
+    on({ event: 'start', topic });
+    try { await tell({ topic, about: String(b.about || '').slice(0, 200) }, key, { on, ...opt }); }
+    catch (e) { if (!opt.signal.aborted) { console.error(e.message); on({ event: 'error', status: e.status || 500, message: e.message }); } }
+    res.end();
+  },
   // Which guru should answer first?
   async route(req, res, b, opt) {
     const r = await route(b.question, ANGLES, pickKey(req), opt);
@@ -58,7 +73,7 @@ export const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST' || !Object.hasOwn(api, name)) return json(res, 404, { error: 'Not found' });
       return await api[name](req, res, await body(req), { signal: gone.signal });
     }
-    const file = path.join(WEB, path.normalize(url.pathname === '/' ? '/preview.html' : decodeURIComponent(url.pathname)));
+    const file = path.join(WEB, path.normalize(url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname)));
     if (!file.startsWith(WEB)) return json(res, 403, { error: 'Forbidden' });
     const data = await fs.readFile(file);
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data);
@@ -72,5 +87,5 @@ export const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT || 5173;
-  server.listen(port, () => console.log(`Upakatha on http://localhost:${port}`));
+  server.listen(port, process.env.HOST, () => console.log(`Upakatha on http://localhost:${port}`));
 }

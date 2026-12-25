@@ -2,7 +2,11 @@
 //   route()  Sarvam Prism  -> which angle should answer first
 //   answer() Sarvam 105B   -> the answer, streamed one spoken line at a time
 //   speak()  Bulbul        -> one line of audio
-import { setTimeout as sleep } from 'node:timers/promises';
+
+export const sleep = (ms, signal) => new Promise((ok, no) => {
+  const t = setTimeout(ok, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); no(signal.reason); }, { once: true });
+});
 
 const BASE = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
 export const MODELS = {
@@ -36,7 +40,7 @@ async function call(path, body, key, { signal, timeout = 90_000 } = {}) {
     const why = await res.text();
     if (res.status !== 429 || tries === 5) throw new SarvamError(res.status, why);
     // too many requests this minute: wait a little longer each time
-    await sleep((Number(res.headers.get('retry-after')) || 1.5 * 2 ** tries) * 1000 * (0.8 + Math.random() * 0.4), null, { signal: stop });
+    await sleep((Number(res.headers.get('retry-after')) || 1.5 * 2 ** tries) * 1000 * (0.8 + Math.random() * 0.4), stop);
   }
 }
 
