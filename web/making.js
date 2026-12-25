@@ -4,7 +4,7 @@ import { draw } from './engine/rig.js';
 import { poseFor } from './engine/moods.js';
 import { hall } from './engine/hall.js';
 import { PLACES } from './engine/film.js';
-import { audio } from './engine/player.js';
+import { audio, freshAudio } from './engine/player.js';
 import { thing } from './engine/things.js';
 import { MODELS, LANGUAGES, voiceBy } from './models.js';
 
@@ -190,7 +190,7 @@ export class Making {
     this.lay('<div class="done-note"><h3></h3><p>Your film is ready, and the doors are open.</p><button class="go">Take your seat</button></div>').querySelector('h3').textContent = title;
     const go = this.table.querySelector('.go');
     go.focus({ preventScroll: true });
-    return new Promise((r) => { go.onclick = r; });
+    return new Promise((r) => { go.onclick = () => { freshAudio(); r(); }; });
   }
 
   trouble(message, again) {

@@ -122,6 +122,15 @@ export class Painter {
     if (out) this.card(out, 'The end');
   }
 
+  // Whose film it is, in the top left corner
+  mark(text) {
+    const { c, k } = this;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.globalAlpha = 0.8;
+    this.words(text, 20, 32, { font: `800 17px ${FACE}`, fill: '#FFF', align: 'left', edge: INK, width: 4 });
+    c.globalAlpha = 1;
+  }
+
   // parallax() speaks CSS: "translate(1px, 2px) scale(3)", in any order
   move(css) {
     for (const [, what, args] of css.matchAll(/(\w+)\(([^)]*)\)/g)) {

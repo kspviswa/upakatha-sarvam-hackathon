@@ -4,7 +4,7 @@ import { Painter } from './engine/paint.js';
 import { audio } from './engine/player.js';
 import { Band, BEAT } from './score.js';
 import { LAST, PAIRS } from './titles.js';
-import { credits } from './models.js';
+import { credits, MARK } from './models.js';
 
 const FPS = 30, SIZE = [1280, 794];
 
@@ -129,6 +129,7 @@ export async function video(film, { stars, signal, onProgress = () => {} }) {
       if (trouble) throw trouble;
       const t = i / FPS;
       if (t < at.film) await painter.opening(t); else await painter.scene(t - at.film);
+      painter.mark(MARK);
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       eyes.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
       frame.close();

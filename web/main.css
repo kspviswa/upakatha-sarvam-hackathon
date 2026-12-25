@@ -75,7 +75,11 @@ button { cursor: pointer; }
 .family .about p { margin-top: 14px; }
 .family h2 { font-size: 46px; }
 .family b { font-weight: 800; font-size: 1.12em; }
-.who { grid-column: 2; grid-row: 1; max-width: 31em; align-self: end; min-height: 218px; }
+.who { grid-column: 2; grid-row: 1; max-width: 31em; align-self: end; min-height: 290px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: center; }
+.spot { position: relative; align-self: end; padding: 14px 8px 12px; background: radial-gradient(ellipse 50% 9% at 50% 95%, #FFF6D8 98%, #0000) , conic-gradient(from 160deg at 50% -12%, #FFE9A6 0 40deg, #0000 0); }
+.spot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hint { grid-column: 1 / -1; justify-self: center; margin: 34px auto 0; width: max-content; background: var(--madder); color: #FFF; font-weight: 800; font-size: 19px; line-height: 1; border: 4px solid var(--ink); border-radius: 14px 17px 13px 16px; padding: 12px 20px 9px; position: relative; z-index: 4; }
+.hint::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -11px; border: 11px solid #0000; border-top-color: var(--ink); }
 .who h3 { font-size: 34px; color: var(--madder); }
 .who p { margin-top: 8px; }
 .portrait { grid-column: 1 / -1; position: relative; width: min(1240px, 100%); margin: 24px auto 0; aspect-ratio: 1240 / 560; }
@@ -83,7 +87,12 @@ button { cursor: pointer; }
 .portrait button { position: absolute; background: none; border: 0; padding: 0; transition: transform .2s; transform-origin: 50% 100%; }
 .portrait button:focus-visible { outline: none; }
 .portrait button:focus-visible .actor { outline: 4px solid var(--madder); outline-offset: -6px; border-radius: 18px; }
-.portrait button[aria-pressed=true] { transform: scale(1.09); }
+.portrait button:hover, .portrait button:focus-visible { transform: scale(1.06); z-index: 3 !important; }
+.portrait button[aria-pressed=true] { transform: none; }
+.portrait button[aria-pressed=true] .actor { filter: brightness(0); opacity: .2; } /* a shadow, where they stood */
+.tag { position: absolute; left: 50%; top: 0; transform: translate(-50%, -30%); background: var(--ink); color: var(--rice); font-weight: 800; font-size: 17px; line-height: 1; padding: 8px 12px 6px; border-radius: 9px 11px 8px 10px; opacity: 0; pointer-events: none; }
+.portrait button:hover .tag, .portrait button:focus-visible .tag { opacity: 1; }
+footer .legal { flex: 1 0 100%; text-align: center; font-size: 15px; }
 footer .built { flex: 1 0 100%; text-align: center; font-size: 19px; font-weight: 600; }
 footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; display: flex; flex-wrap: wrap; gap: 8px 48px; justify-content: center; font-size: 16px; }
 
@@ -191,6 +200,8 @@ footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; dis
 #show.paused .film .world, #show.paused .film .above { filter: brightness(.45); }
 #show .hold { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; }
 
+#show .mark { position: absolute; left: 2%; top: 2.6%; z-index: 3; font-weight: 800; font-size: 17px; line-height: 1; color: #FFF; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; opacity: .8; pointer-events: none; }
+
 dialog { border: 5px solid var(--ink); border-radius: 18px 22px 17px 20px; background: var(--rice); color: var(--ink); padding: 28px 30px 24px; max-width: 480px; }
 dialog::backdrop { background: rgba(22, 10, 42, .78); }
 dialog h2 { font-size: 32px; margin-bottom: 10px; }
@@ -199,7 +210,7 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
 @media (max-width: 1000px) {
   .tickets { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
   .family { display: block; padding-top: 48px; }
-  .who { min-height: 0; margin-top: 26px; }
+  .who { min-height: 0; margin: 0 auto; padding: 26px 0 40px; }
   .shop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .crew { grid-template-columns: repeat(var(--jobs, 7), minmax(0, 1fr)); width: 100%; }
   .crew li { padding: 26px 0 0; text-align: center; }
@@ -211,6 +222,7 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   body { font-size: 17px; }
   h2, .family h2 { font-size: 33px; }
   .ticket strong { font-size: 22px; }
+  .who { grid-template-columns: 124px minmax(0, 1fr); gap: 14px; }
   .posters { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
   #ask { position: absolute; left: 0; right: 0; top: calc(var(--opening) * .735); flex-direction: column; align-items: stretch; padding: 0 22px; }
   #ask button { padding-block: 13px 10px; }

@@ -6,6 +6,9 @@ export const MODELS = {
 export const LANGUAGES = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu' };
 export const voiceBy = (voices) => [...new Set(voices?.length ? voices : ['flash'])].map((v) => MODELS[v] || MODELS.flash).join(' and ');
 
+// On every film, in the player and in the video file
+export const MARK = '© 2026 ByteBanyan';
+
 // Everybody who really worked on this film. head: the first line of its script.
 // made: which of the optional helpers were used. voices: which voice models spoke.
 export const credits = ({ made = [], voices, language = 'en' }) => [

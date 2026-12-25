@@ -1,12 +1,12 @@
 // main.js: the way in. Pick a topic, watch the film being made, take a seat, watch the film.
-import { Actor, CSS, audio } from './engine/player.js';
+import { Actor, CSS, audio, freshAudio } from './engine/player.js';
 import { draw } from './engine/rig.js';
 import { Film, FILM_CSS } from './engine/film.js';
 import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
 import { Titles, TITLES_CSS } from './titles.js';
-import { credits, LANGUAGES } from './models.js';
+import { credits, LANGUAGES, MARK } from './models.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
 import { keep, discard, mine, house, saved, poster, saving } from './library.js';
@@ -63,29 +63,30 @@ language.onchange = () => { for (const s of document.querySelectorAll('.ticket .
 language.onchange(); // a browser may remember the last choice
 $('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(); if (!topic) $('#topic').focus(); else if (!own.value.trim()) own.focus(); else begin(topic, topic); };
 
-// The family portrait. Whoever you pick steps forward, and everybody else turns to look.
+// The family portrait. Whoever you pick steps out of it into the spotlight, and everybody else turns to look.
 const PORTRAIT = [['bhishma', 11, 0], ['drona', 30.5, 0], ['yudhishthira', 48.5, 0], ['arjuna', 68, 0], ['shakuni', 89, 0], ['balarama', 20, 1], ['subhadra', 39, 1], ['krishna', 57.5, 1], ['abhimanyu', 75, 1], ['draupadi', 91, 1]];
 const portrait = PORTRAIT.map(([id, x, front]) => {
   const b = document.createElement('button'), w = (front ? 24 : 22.5) * (looks[id].size || 1);
   b.setAttribute('aria-label', looks[id].name);
   Object.assign(b.style, { width: `${w}%`, left: `${x - w / 2}%`, bottom: front ? '1%' : '23%', zIndex: front ? 2 : 1 });
   const div = document.createElement('div');
-  b.append(div);
+  b.append(div, Object.assign(document.createElement('span'), { className: 'tag', textContent: looks[id].name }));
   $('.portrait').append(b);
   const one = { id, x, b, actor: new Actor(div, looks[id], 'neutral', x < 50 ? 1 : -1) };
-  b.onclick = () => meet(one);
+  b.onclick = () => { meet(one); $('.who').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   return one;
 });
+const star = new Actor($('.spot div'), looks.krishna, 'explain', 0);
 function meet(one) {
+  star.cast(looks[one.id], 'explain');
   for (const p of portrait) {
     const me = p === one;
     p.b.setAttribute('aria-pressed', me);
-    p.b.style.zIndex = me ? 3 : p.b.style.bottom === '1%' ? 2 : 1;
-    p.actor.turn = me ? 0 : Math.sign(one.x - p.x) || 1;
-    p.actor.pose(me ? 'explain' : 'neutral', true);
+    p.actor.turn = Math.sign(one.x - p.x) || 1;
+    p.actor.pose('neutral', true);
   }
   $('.who h3').textContent = looks[one.id].name;
-  [$('.who p'), $('.who p:last-child')].forEach((e, i) => { e.textContent = i ? people[one.id].known : people[one.id].is; });
+  document.querySelectorAll('.who p').forEach((e, i) => { e.textContent = i ? people[one.id].known : people[one.id].is; });
 }
 meet(portrait.find((p) => p.id === 'krishna'));
 
@@ -112,7 +113,7 @@ async function needKey() {
 const TROUBLE = { 402: 'Your Sarvam account has run out of credits.', 401: 'Sarvam did not accept the key. Check it and try again.', 403: 'Sarvam did not accept the key. Check it and try again.', 429: 'Sarvam is very busy right now. Wait a few seconds and try again.' };
 
 async function begin(topic, name) {
-  audio().resume(); // this tap is what lets us play sound later
+  freshAudio(); // this tap is what lets us play sound later
   if (!(await needKey())) return;
   const tongue = language.value, { voice } = await post('ready', {}).then((r) => r.json()).catch(() => ({}));
   const stop = new AbortController(), { signal } = stop;
@@ -202,7 +203,7 @@ async function screening(film, script) {
   show.className = 'titles';
   show.innerHTML = '<div class="house-holder" style="position:absolute;inset:0"></div><div class="controls"><button class="go main">Skip titles</button><button class="go leave">Leave</button></div>';
   const theatre = new Theatre($('.house-holder', show), boxes(head.cast)), [main, leave] = show.querySelectorAll('.controls button');
-  theatre.screen.append(film.el);
+  theatre.screen.append(film.el, Object.assign(document.createElement('div'), { className: 'mark', textContent: MARK }));
   const lay = () => {
     const W = innerWidth, H = innerHeight, end = Math.min(W / 1000, H / 620), unit = Math.min(end * 0.58, H / 1200);
     theatre.fit({ unit, x: W / 2, y: H * 0.5 - 10 * unit, end, endX: W / 2, endY: H / 2 });
@@ -222,8 +223,16 @@ async function screening(film, script) {
   });
 
   let titles, band;
+  await Promise.race([audio().resume(), wait(1200)]);
+  if (audio().state !== 'running') { // the browser wants a tap first
+    const hold = Object.assign(document.createElement('button'), { className: 'go hold', textContent: 'Turn on the sound' });
+    show.append(hold);
+    await new Promise((r) => { hold.onclick = () => { freshAudio(); r(); }; });
+    hold.remove();
+    await Promise.race([audio().resume(), wait(1200)]);
+  }
+  if (gone) return;
   const c = audio();
-  await c.resume();
   const run = async () => {
     show.className = 'titles';
     film.time = 0; film.render(0);
@@ -278,7 +287,7 @@ async function screening(film, script) {
 
 // ---------- the library ----------
 async function watch(film) {
-  audio().resume();
+  freshAudio();
   const { script, sound } = await film.load();
   scene('making');
   const desk = new Making(making, { looks, people, topic: film.name || film.topic, language: script[0].language, voices: script[0].voices, onCancel: () => { desk.close(); scene('home'); } });

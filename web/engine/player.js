@@ -13,6 +13,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let ctx; // one AudioContext, created on the first user gesture
 export const audio = () => (ctx ??= new (window.AudioContext || window.webkitAudioContext)());
+// A new one for every film, opened by the tap that starts it. An old one can go silent for good
+// after the computer sleeps or the speakers change.
+export function freshAudio() { ctx?.close().catch(() => {}); ctx = null; audio().resume().catch(() => {}); }
 
 export class Actor {
   constructor(el, look, pose = 'neutral', turn = 0) {
