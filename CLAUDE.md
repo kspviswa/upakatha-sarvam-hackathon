@@ -69,7 +69,7 @@ after it arrives.
 - `mood`: how the line is said. It sets the speaker's face and the voice.
 - `shot`: `two`, `close`, `idea` or `wide`. See Camera. **Whoever speaks is always in the picture.**
 - `react`: a silent moment on somebody's face, after a line that lands hard. This is the only way to show a listener alone.
-- `step`: which part of the story the line belongs to: wish, once, twice, thrice, cost, light, ask, fix, smile.
+- `step`: which part of the story the line belongs to: trouble, drawn, same, wonder, why, fix, change, smile.
 - `narrate`: one opening line. The characters get the last word, never the narrator.
 - `near` and `reacts` are worked out by `repair`: who somebody walks up to, and what shows on the listener's face.
 
@@ -78,7 +78,7 @@ The model decides **who, where, what, mood and whose face matters**. It never wr
 `script.js` repairs bad scripts instead of failing. A film must always play:
 - Nobody speaks, is spoken to or reacts before we have watched them walk in. Missing entrances are added, late ones moved up.
 - Unknown character: drop the beat. Unknown place: the hall. Unknown mood: `neutral`. Unknown shot: `two`.
-- `idea` is used once, on the `light` line. A `narrate` after the first line is dropped. At most three `react`.
+- `idea` is used once, on the first `why` line. A `narrate` after the first line is dropped. At most three `react`.
 - More than 16 spoken lines: stop there.
 
 ## The film engine
@@ -147,13 +147,18 @@ the interrupted line from its beginning, then carries on.
 
 **A story takes three passes**, all in `server/story.mjs`, and Sarvam writes every word. Never hand-write or hand-fix a script:
 if a film is weak, fix the instructions.
-1. **Story** (`sarvam-105b`, which thinks first, 20 to 35 seconds). One person behaves exactly like the technology,
-   without knowing it, three times, each time worse. Three writers start together from different characters, and an
-   editor call picks the best. This is where a film is won or lost.
+1. **Story** (`sarvam-105b`, which thinks first, 20 to 40 seconds). It starts from what somebody is known for in the epic
+   and a trouble it gives them. Early on, someone says a technology has the very same trouble, and they talk it through.
+   Three writers start together, and an editor call picks the clearest. This is where a film is won or lost.
 2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). Entrances, exits, what every line must do, what each
-   person feels, moods and shots. Three attempts, and the one that breaks the fewest rules is used, then `repair`.
-3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character knows only
-   their own part and what has been said aloud so far, so nobody can give away the end.
+   person feels, moods, shots, and the story's own words for each line. Three attempts, the one that breaks the fewest
+   rules is used, then `repair`.
+3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character says the story's
+   words their own way, knowing only their part and what has been said aloud so far.
+
+**A stranger must follow it at first hearing.** `stranger()` reads only the spoken lines and says who wants what, what they
+learned and what confused them. `npm run stories` prints it. Never film a script before a person has read it and
+understood it. No repeated routines, no lists to remember, and don't save the technology for the end.
 
 The title card must make the wait pleasant and honest.
 

@@ -66,7 +66,7 @@ const SCRIPT = repair([{ title: 'T', place: 'garden', open: ['subhadra'] },
   { do: 'narrate', text: 'Once.' }, { do: 'enter', who: 'drona', mood: 'happy' },
   say('subhadra', 'drona'), say('drona', 'subhadra', { shot: 'close', mood: 'sad' }), { do: 'react', who: 'subhadra', mood: 'angry' },
   say('subhadra', 'drona', { mood: 'angry' }), { do: 'enter', who: 'abhimanyu', mood: 'fear' },
-  say('abhimanyu', 'subhadra', { shot: 'wide' }), say('subhadra', 'abhimanyu', { shot: 'close' }), say('drona', 'abhimanyu', { step: 'light' }),
+  say('abhimanyu', 'subhadra', { shot: 'wide' }), say('subhadra', 'abhimanyu', { shot: 'close' }), say('drona', 'abhimanyu', { step: 'why' }),
   { do: 'exit', who: 'subhadra', mood: 'sad' }, say('abhimanyu', 'drona', { shot: 'close' }), say('drona', 'abhimanyu')], NAMES);
 
 test('in the film, people face each other and never the viewer', () => {
@@ -126,7 +126,7 @@ test('a badly written screenplay is put right before it is filmed', () => {
   const [head, ...beats] = repair([{ open: ['Krishna', 'Nobody', 'drona'] },
     { do: 'say', who: 'Subhadra', to: 'abhimanyu', mood: 'hurry', shot: 'odd', text: 'a' }, // neither is here yet
     { do: 'enter', who: 'abhimanyu', mood: 'happy' }, { do: 'narrate', text: 'late' }, { do: 'say', who: 'guard', text: 'b' },
-    { do: 'enter', who: 'subhadra' }, { do: 'exit', who: 'drona' }, say('drona', 'krishna', { shot: 'idea' }), say('krishna', 'drona', { step: 'light' })], NAMES);
+    { do: 'enter', who: 'subhadra' }, { do: 'exit', who: 'drona' }, say('drona', 'krishna', { shot: 'idea' }), say('krishna', 'drona', { step: 'why' })], NAMES);
   assert.deepEqual(head.open, ['krishna', 'drona']);
   assert.deepEqual(beats.map((b) => `${b.do} ${b.who}`), ['enter subhadra', 'enter abhimanyu', 'say subhadra', 'say drona', 'say krishna']);
   assert.deepEqual(beats.filter((b) => b.do === 'say').map((b) => `${b.mood} ${b.shot}`), ['neutral two', 'neutral two', 'neutral idea']);
