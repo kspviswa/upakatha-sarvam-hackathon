@@ -1,10 +1,10 @@
-// Serves web/ and a few small endpoints. Visitors can bring their own key in the
-// x-sarvam-key header; it is used for that one request and never stored or logged.
+// Serves web/ and a few small endpoints. Visitors bring their own key in the x-sarvam-key
+// header; it is used for that one request and never stored or logged. The server has no key of its own.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { route, answer, speak, LANGUAGES } from './sarvam.mjs';
+import { route, answer, speak, voiceKind, LANGUAGES } from './sarvam.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { tell } from './story.mjs';
 import { cast, ANGLES, teacherFor, voiceOf } from '../web/casts/mahabharata/cast.js';
@@ -18,11 +18,11 @@ const body = async (req) => {
   return JSON.parse(s || '{}');
 };
 const json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(o));
-const pickKey = (req) => req.headers['x-sarvam-key'] || (process.env.ALLOW_SERVER_KEY === '1' ? process.env.SARVAM_API_KEY : '');
+const pickKey = (req) => req.headers['x-sarvam-key'] || '';
 
 const api = {
-  // Does this visitor need to bring a key?
-  async ready(req, res) { json(res, 200, { key: !!pickKey(req) }); },
+  // Which voice model will be asked first?
+  async ready(req, res) { json(res, 200, { voice: voiceKind() }); },
   // Writes a film. Streams one JSON object per line, for every piece of work as it is finished.
   async film(req, res, b, opt) {
     const key = pickKey(req), topic = String(b.topic || '').trim().slice(0, 200);
@@ -31,7 +31,7 @@ const api = {
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
     const on = (event) => res.write(JSON.stringify(event) + '\n');
     on({ event: 'start', topic });
-    try { await tell({ topic, about: String(b.about || '').slice(0, 200) }, key, { on, ...opt }); }
+    try { await tell({ topic, about: String(b.about || '').slice(0, 200), language: LANGUAGES[b.language] ? b.language : 'en' }, key, { on, ...opt }); }
     catch (e) { if (!opt.signal.aborted) { console.error(e.message); on({ event: 'error', status: e.status || 500, message: e.message }); } }
     res.end();
   },
@@ -58,8 +58,8 @@ const api = {
   async speak(req, res, b, opt) {
     const voice = voiceOf(String(b.who));
     if (!voice) return json(res, 400, { error: 'Unknown speaker' });
-    const mp3 = await speak({ text: String(b.text || '').slice(0, 500), mood: b.mood, voice, language: LANGUAGES[b.language] || 'en-IN' }, pickKey(req), opt);
-    res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }).end(mp3);
+    const { audio, by } = await speak({ text: String(b.text || '').slice(0, 500), mood: b.mood, voice, language: LANGUAGES[b.language] || 'en-IN' }, pickKey(req), opt);
+    res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-voice': by }).end(audio);
   },
 };
 

@@ -6,6 +6,7 @@ import { hall } from './engine/hall.js';
 import { PLACES } from './engine/film.js';
 import { audio } from './engine/player.js';
 import { thing } from './engine/things.js';
+import { MODELS, LANGUAGES, voiceBy } from './models.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -14,13 +15,18 @@ const crop = (svg, box) => svg.replace(/viewBox="[^"]+"/, `viewBox="${box}" pres
 const bust = (look, pose = 'neutral', turn = 0) => crop(draw(look, pose, { turn }), '62 -10 296 350');
 const face = (look) => crop(draw(look), '110 20 200 200');
 
-const CREW = [['story', 'Story'], ['screenplay', 'Screenplay'], ['dialogue', 'Dialogue'], ['pictures', 'Illustrations'], ['scenes', 'Scenes'], ['voices', 'Voices'], ['camera', 'Camera']];
+// who does what, and which model it is
+const crew = (language, voices) => [
+  ['story', 'Story', `${MODELS.prism}, ${MODELS.think}`], ['screenplay', 'Screenplay', MODELS.chat], ['dialogue', 'Dialogue', MODELS.think],
+  ...(language === 'en' ? [] : [['language', `In ${LANGUAGES[language]}`, MODELS.translate]]),
+  ['pictures', 'Illustrations', MODELS.chat], ['scenes', 'Scenes', 'Your browser'], ['voices', 'Voices', voiceBy(voices)], ['camera', 'Camera', 'Your browser']];
 
 export class Making {
-  constructor(root, { looks, people, topic, onCancel }) {
-    Object.assign(this, { root, looks, people });
+  constructor(root, { looks, people, topic, language = 'en', voices, onCancel }) {
+    const CREW = crew(language, voices);
+    Object.assign(this, { root, looks, people, language, jobs: CREW });
     root.innerHTML = `<header class="job"><h2></h2><p></p><button class="plain">Cancel</button></header>
-      <div class="shop"><ol class="crew">${CREW.map(([id, name]) => `<li data-id="${id}"><strong>${name}</strong><span></span></li>`).join('')}</ol><div class="table" aria-live="polite"></div></div>
+      <div class="shop"><ol class="crew" style="--jobs:${CREW.length}">${CREW.map(([id, name, model]) => `<li data-id="${id}"><strong>${name}</strong><em>${model}</em><span></span></li>`).join('')}</ol><div class="table" aria-live="polite"></div></div>
       <div class="roller l"></div><div class="roller r"></div><ol class="scroll" aria-hidden="true">${'<li class="frame blank"></li>'.repeat(18)}</ol>`;
     root.querySelector('h2').textContent = /\?\s*$/.test(topic) ? topic : `Making a film about ${topic}`;
     root.querySelector('.plain').onclick = onCancel;
@@ -41,10 +47,13 @@ export class Making {
     if (note !== undefined) li.lastChild.textContent = note;
   }
 
+  // Which voice models have spoken so far
+  voicedBy(voices) { this.root.querySelector('.crew [data-id=voices] em').textContent = voiceBy(voices); }
+
   lay(html) { this.table.innerHTML = ''; const d = el(`<div>${html}</div>`); this.table.append(d); return d; }
 
-  ideas({ ideas }) {
-    this.job('story', 'Three writers, three ideas');
+  ideas({ ideas, lead }) {
+    this.job('story', lead ? `Prism says: ${lead === 'tale' ? 'tell it as a tale' : 'tell it straight'}` : 'Three writers, three ideas');
     this.lay(`<h3>Three writers are each trying a different idea</h3><ol class="writers">${ideas.map(({ who, idea }) => `<li><span class="niche">${bust(this.looks[who], 'think', 1)}</span><b>${safe(this.looks[who].name)}</b><p>${safe(idea)}</p><i><svg class="pen" viewBox="0 0 120 24"><path d="M2 14c8-14 14-14 16-2s8 10 12-2 10-10 12 2 8 10 12-2 10-10 12 2 8 10 12-2 10-10 12 2 8 8 14 0 8-6 12-2"/></svg></i></li>`).join('')}</ol><p class="meanwhile"></p>`);
     // the writers need half a minute: a good time to meet the family
     const known = Object.entries(this.people).sort(() => Math.random() - 0.5), note = this.table.querySelector('.meanwhile');
@@ -74,6 +83,7 @@ export class Making {
     this.cast = cast;
     this.job('screenplay', `${beats.length} shots planned`, true);
     this.job('dialogue', 'Everyone learns their lines');
+    if (this.language !== 'en') this.job('language', 'Line by line');
     this.lay(`<h3>Tonight’s cast</h3><ul class="casting">${cast.map((id) => `<li><div class="actor">${draw(this.looks[id], 'explain')}</div><b>${safe(this.looks[id].name)}</b><p>${safe(billing[id])}</p></li>`).join('')}</ul>`);
     // one picture on the scroll for every moment of the film
     this.scroll.innerHTML = '';
@@ -121,6 +131,7 @@ export class Making {
   async pictures({ lines }) {
     await this.pageAt;
     this.job('dialogue', 'Everyone knows their lines', true);
+    if (this.language !== 'en') this.job('language', `All of it, in ${LANGUAGES[this.language]}`, true);
     const seen = new Map(lines.flatMap((l) => l.draw).filter((d) => d.op === 'put').reverse().map((d) => [d.id, d.label])), list = [...seen].reverse().slice(0, 10);
     if (!list.length) return this.job('pictures', 'None needed', true);
     this.job('pictures', 'Sketching what gets explained');
@@ -175,7 +186,7 @@ export class Making {
   ready(title) {
     clearInterval(this.timer);
     this.root.querySelector('.job p').textContent = '';
-    CREW.forEach(([id]) => this.job(id, undefined, true));
+    this.jobs.forEach(([id]) => this.job(id, undefined, true));
     this.lay('<div class="done-note"><h3></h3><p>Your film is ready, and the doors are open.</p><button class="go">Take your seat</button></div>').querySelector('h3').textContent = title;
     const go = this.table.querySelector('.go');
     go.focus({ preventScroll: true });

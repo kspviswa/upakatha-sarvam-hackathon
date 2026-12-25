@@ -13,6 +13,7 @@ const fake = http.createServer(async (req, res) => {
   b = JSON.parse(b); seen.push({ url: req.url, key: req.headers['api-subscription-key'], b });
   if (req.headers['api-subscription-key'] === 'bad') return res.writeHead(403).end('nope');
   if (req.url === '/v2/systemone') return res.end(JSON.stringify({ answers: { angle: { type: 'choice', choice: 'breaks', probabilities: { breaks: 0.8 } } } }));
+  if (req.url === '/text-to-speech' && b.model === 'newest' && req.headers['api-subscription-key'] !== 'invited') return res.writeHead(422).end('no access');
   if (req.url === '/text-to-speech') return res.end(JSON.stringify({ audios: [Buffer.from('mp3!').toString('base64')] }));
   const out = '{"mood":"sly","text":"I will ring you."}\nplain line\n{"mood":"HAPPY","text":"See?"}';
   for (let i = 0; i < out.length; i += 7) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: out.slice(i, i + 7) } }] })}\n\n`);
@@ -21,7 +22,7 @@ const fake = http.createServer(async (req, res) => {
 await new Promise((r) => fake.listen(0, r));
 process.env.SARVAM_BASE_URL = `http://localhost:${fake.address().port}`;
 process.env.SARVAM_API_KEY = 'server-secret';
-delete process.env.ALLOW_SERVER_KEY; delete process.env.SARVAM_TTS_MODEL;
+process.env.ALLOW_SERVER_KEY = '1'; process.env.SARVAM_TTS_MODEL = 'newest';
 const { server } = await import('../server/index.mjs');
 await new Promise((r) => server.listen(0, r));
 const post = (p, body, key = 'visitor') => fetch(`http://localhost:${server.address().port}/api/${p}`, { method: 'POST', headers: key ? { 'x-sarvam-key': key } : {}, body: JSON.stringify(body) });
@@ -151,10 +152,12 @@ test('ask streams lines, and survives a badly formatted one', async () => {
   assert.match(seen.at(-1).b.messages[0].content, /Shakuni[\s\S]*Tamil/);
 });
 test('speak returns audio in the right voice', async () => {
-  const r = await post('speak', { who: 'drona', text: 'Hi', language: 'kn' });
+  const r = await post('speak', { who: 'drona', text: 'Hi', language: 'te' });
   assert.equal(await r.text(), 'mp3!');
+  assert.equal(r.headers.get('x-voice'), 'flash'); // no access to the latest model: Flash speaks instead
+  assert.equal((await post('speak', { who: 'drona', text: 'Hi', language: 'te' }, 'invited')).headers.get('x-voice'), 'latest');
   assert.equal(seen.at(-1).b.speaker, cast.teachers.drona.voice);
-  assert.equal(seen.at(-1).b.language_code, 'kn-IN');
+  assert.equal(seen.at(-1).b.language_code, 'te-IN');
   await post('speak', { who: 'balarama', text: 'Hi', mood: 'angry' });
   assert.equal(seen.at(-1).b.speaker, cast.others.balarama.voice);
   assert.ok(seen.at(-1).b.loudness > 1 && seen.at(-1).b.pace > 1);

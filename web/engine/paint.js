@@ -7,7 +7,7 @@ import { sky } from './sky.js';
 import { PLACES, above, arrowHead, stand, wrap } from './film.js';
 
 const [W, H] = WORLD, INK = '#2B1A10', GOLD = '#F6A800', RICE = '#FFF1D2';
-const FACE = '"Baloo 2", system-ui, sans-serif', SHOW = 'Shrikhand, "Baloo 2", serif';
+const FACE = '"Baloo 2", "Baloo Thambi 2", "Baloo Tammudu 2", system-ui, sans-serif', SHOW = 'Shrikhand, "Baloo 2", serif';
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
 // A drawing made of text becomes pixels. box: the part of it we want. k: pixels per unit.
@@ -32,7 +32,8 @@ function figure(look, pose, turn, mouth = 0, lids = false) {
   return [...el.childNodes].map(markup).join('');
 }
 
-export const fonts = () => Promise.all(['500 20px "Baloo 2"', '600 20px "Baloo 2"', '800 20px "Baloo 2"', '400 20px Shrikhand'].map((f) => document.fonts.load(f)));
+// text: everything that will be said, so that the letters of its language are loaded too
+export const fonts = (text = '') => Promise.all([500, 600, 800].map((w) => document.fonts.load(`${w} 20px ${FACE}`, `Aa ${text}`)).concat(document.fonts.load('400 20px Shrikhand')));
 
 // Breaks text into lines that are about equally long.
 function rows(c, text, most) {
@@ -65,7 +66,7 @@ export class Painter {
   }
 
   async open() {
-    await fonts();
+    await fonts([...new Set(this.film.beats.map((b) => b.text || '').join(''))].join(''));
     this.layers = await Promise.all((PLACES[this.film.head.place] || PLACES.hall).layers().map(async (l) => { const el = inside(l.svg); return { depth: l.depth, pic: await pixels(el.innerHTML, [-60, -60, 1120, 740], this.k * 1.8) }; }));
     const { back, front } = sky();
     [this.back, this.front] = await Promise.all([back, front].map((s) => pixels(inside(s).innerHTML, [0, 0, W, 700], this.k)));
@@ -209,7 +210,8 @@ export class Painter {
       this.layers.forEach((l, j) => { c.save(); c.translate(-(t - at.crew[0]) * (4 + j * 5) + 500, 310); c.scale(1.12, 1.12); c.drawImage(l.pic, -560, -370, 1120, 740); c.restore(); });
       c.fillStyle = 'rgba(22,10,42,.62)'; c.fillRect(0, 0, W, H);
       this.words(job, flip ? 920 : 80, 272, { font: `600 31px ${FACE}`, fill: RICE, align: flip ? 'right' : 'left' });
-      return big(who, flip ? 920 : 80, 362, 80, flip ? 'right' : 'left');
+      c.font = `400 80px ${SHOW}`;
+      return rows(c, who, 840).forEach((r, j) => big(r, flip ? 920 : 80, 362 + j * 80, 80, flip ? 'right' : 'left'));
     }
     if (i < 0) {
       c.setTransform(k, 0, 0, k, 0, 0);

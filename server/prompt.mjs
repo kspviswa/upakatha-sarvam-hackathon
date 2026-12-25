@@ -2,7 +2,7 @@
 import { ANGLES } from '../web/casts/mahabharata/cast.js';
 import { MOODS } from '../web/engine/moods.js';
 
-const NAMES = { 'en-IN': 'English', 'hi-IN': 'Hindi', 'ta-IN': 'Tamil', 'kn-IN': 'Kannada' };
+const NAMES = { 'en-IN': 'English', 'hi-IN': 'Hindi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu' };
 const LEVELS = {
   beginner: 'has never met this idea before',
   practitioner: 'wants to use it properly at work',

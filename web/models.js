@@ -1,0 +1,19 @@
+// models.js: which Sarvam model did which job. Shown while a film is being made, and in its credits.
+export const MODELS = {
+  prism: 'Sarvam Prism', think: 'Sarvam 105B', chat: 'Sarvam 105B Conversations', translate: 'Sarvam Mayura',
+  latest: 'Sarvam’s latest TTS model', flash: 'Sarvam Bulbul v4 Flash',
+};
+export const LANGUAGES = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu' };
+export const voiceBy = (voices) => [...new Set(voices?.length ? voices : ['flash'])].map((v) => MODELS[v] || MODELS.flash).join(' and ');
+
+// Everybody who really worked on this film. head: the first line of its script.
+// made: which of the optional helpers were used. voices: which voice models spoke.
+export const credits = ({ made = [], voices, language = 'en' }) => [
+  ...(made.includes('prism') ? [['Choosing how to tell it', MODELS.prism]] : []),
+  ['Story and dialogue', MODELS.think],
+  ['Screenplay and drawings', MODELS.chat],
+  ...(made.includes('translate') ? [[`Translation into ${LANGUAGES[language]}`, MODELS.translate]] : []),
+  ['Voices', voiceBy(voices)],
+  ['Sets, camera and music', 'Your browser'],
+  ['Created by', 'Viswa Kumar'],
+];

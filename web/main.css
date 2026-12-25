@@ -1,5 +1,5 @@
 :root { --ink: #2B1A10; --night: #22113B; --pit: #160A2A; --madder: #A31621; --gold: #F6A800; --rice: #FFF1D2; --teal: #12807C; --pink: #EC5A8D;
-  --show: Shrikhand, 'Baloo 2', serif; --face: 'Baloo 2', system-ui, sans-serif; }
+  --show: Shrikhand, 'Baloo 2', serif; --face: 'Baloo 2', 'Baloo Thambi 2', 'Baloo Tammudu 2', system-ui, sans-serif; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--pit); color: var(--rice); font: 500 18px/1.45 var(--face); }
@@ -7,7 +7,7 @@ h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h2, h3 { font: 400 40px/1.08 var(--show); text-wrap: balance; }
 a { color: inherit; text-underline-offset: .18em; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -26,8 +26,12 @@ button { cursor: pointer; }
 .players > div { position: absolute; }
 .bill { position: absolute; left: 50%; top: var(--bill, 45%); transform: translateX(-50%); width: min(var(--opening, 600px), 92vw); padding: 0 3%; text-align: center; }
 .bill p { max-width: 25em; margin: 0 auto .8em; font-size: clamp(16px, calc(var(--opening, 700px) * .031), 25px); line-height: 1.28; font-weight: 600; text-wrap: balance; }
-#ask { display: flex; gap: 10px; justify-content: center; }
-#ask input { flex: 1; min-width: 0; max-width: 400px; background: #FFFDF6; color: var(--ink); font-weight: 600; font-size: 19px; border: 4px solid var(--ink); border-radius: 14px 18px 13px 17px; padding: 10px 18px 8px; }
+#ask { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; max-width: 620px; margin: 0 auto; }
+#ask #topic { flex: 1 0 100%; }
+#ask input, #ask select { flex: 1; min-width: 0; background: #FFFDF6; color: var(--ink); font-weight: 600; font-size: 19px; border: 4px solid var(--ink); border-radius: 14px 18px 13px 17px; padding: 10px 18px 8px; }
+#ask select { flex: 0 0 auto; padding-right: 8px; cursor: pointer; }
+#ask button { padding-block: 12px 9px; }
+#ask .note { flex: 1 0 100%; font-size: 15px; font-weight: 500; margin: 0; max-width: none; }
 #ask input::placeholder, dialog input::placeholder { color: #7A6251; opacity: 1; }
 
 /* the library: hand-painted hoardings, side by side */
@@ -78,6 +82,7 @@ button { cursor: pointer; }
 .portrait button:focus-visible { outline: none; }
 .portrait button:focus-visible .actor { outline: 4px solid var(--madder); outline-offset: -6px; border-radius: 18px; }
 .portrait button[aria-pressed=true] { transform: scale(1.09); }
+footer .built { flex: 1 0 100%; text-align: center; font-size: 19px; font-weight: 600; }
 footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; display: flex; flex-wrap: wrap; gap: 8px 48px; justify-content: center; font-size: 16px; }
 
 /* backstage: the scroll painter's workshop */
@@ -88,10 +93,11 @@ footer { background: var(--teal); padding: 26px clamp(18px, 5vw, 72px) 34px; dis
 .job h2 { font-size: clamp(26px, 3.4vw, 44px); }
 .job p { margin-right: auto; }
 .shop { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: clamp(18px, 4vw, 60px); padding: 20px clamp(18px, 4vw, 56px) 14px; min-height: 0; }
-.crew { align-self: center; display: grid; gap: 4px; }
-.crew li { padding: 7px 0 7px 38px; position: relative; opacity: .62; }
-.crew strong { display: block; font-size: 21px; line-height: 1.15; font-weight: 800; }
-.crew span { display: block; font-size: 16px; line-height: 1.25; min-height: 1.25em; }
+.crew { align-self: center; display: grid; gap: 1px; }
+.crew li { padding: 5px 0 5px 38px; position: relative; opacity: .62; }
+.crew em { display: block; font-style: normal; font-weight: 600; font-size: 15px; line-height: 1.2; color: #FFD98A; }
+.crew strong { display: block; font-size: 20px; line-height: 1.15; font-weight: 800; }
+.crew span { display: block; font-size: 15px; line-height: 1.2; min-height: 1.2em; }
 .crew li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 20px; height: 20px; border: 4px solid var(--rice); border-radius: 50% 46% 52% 48%; }
 .crew .now, .crew .done { opacity: 1; }
 .crew .now::before { border-color: var(--gold); border-right-color: #0000; animation: turn .9s linear infinite; }
@@ -193,10 +199,10 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   .family { display: block; padding-top: 48px; }
   .who { min-height: 0; margin-top: 26px; }
   .shop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-  .crew { grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+  .crew { grid-template-columns: repeat(var(--jobs, 7), minmax(0, 1fr)); width: 100%; }
   .crew li { padding: 26px 0 0; text-align: center; }
   .crew li::before { left: 50%; margin-left: -10px; top: 0; }
-  .crew strong { font-size: 14px; } .crew span { display: none; }
+  .crew strong { font-size: 14px; } .crew em { font-size: 12px; } .crew span { display: none; }
   .waves { grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
 }
 @media (max-width: 640px) {
@@ -206,13 +212,13 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   .posters { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
   #ask { position: absolute; left: 0; right: 0; top: calc(var(--opening) * .735); flex-direction: column; align-items: stretch; padding: 0 22px; }
   #ask button { padding-block: 13px 10px; }
-  #ask input { max-width: none; flex: none; }
+  #ask input { flex: none; } #ask select { flex: none; } #ask .note { font-size: 13px; line-height: 1.25; }
   .bill { width: 100%; }
   .writers { gap: 10px; } .writers p { font-size: 14px; line-height: 1.2; } .writers b { font-size: 17px; } .writers i { font-size: 16px; }
   .niche { height: 20vh; max-width: 100%; }
   .job { flex-wrap: wrap; gap: 2px 14px; } .job h2 { width: 100%; }
   .page { padding: 0 14px 14px; } .page p { grid-template-columns: 84px 1fr; font-size: 15px; }
-  .crew strong { visibility: hidden; white-space: nowrap; display: flex; justify-content: center; } .crew .now strong { visibility: visible; }
+  .crew strong { visibility: hidden; white-space: nowrap; display: flex; justify-content: center; } .crew .now strong { visibility: visible; } .crew em { visibility: hidden; white-space: nowrap; display: flex; justify-content: center; } .crew .now em { visibility: visible; }
   .sketches { gap: 8px 10px; padding: 18px 14px; } .sketches li { width: 82px; } .sketches svg { width: 62px; height: 62px; } .sketches b { font-size: 13px; }
   .casting b { font-size: 20px; } .casting p { font-size: 14px; }
   .scroll { height: 136px; padding: 0 44px; } .roller { height: 152px; width: 28px; } .frame { width: 78px; height: 90px; }

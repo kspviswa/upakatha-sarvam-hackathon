@@ -1,7 +1,9 @@
-// The only file that talks to Sarvam. Three products, one function each:
-//   route()  Sarvam Prism  -> which angle should answer first
-//   answer() Sarvam 105B   -> the answer, streamed one spoken line at a time
-//   speak()  Bulbul        -> one line of audio
+// The only file that talks to Sarvam. Four products:
+//   decide()     Sarvam Prism  -> a quick choice: how to tell this topic, or which guru should answer
+//   write()      Sarvam 105B   -> stories, screenplays, dialogue and drawings (answer() streams a guru's reply)
+//   translate()  Mayura        -> one spoken line in Hindi, Tamil or Telugu
+//   speak()      text to speech -> one line of audio
+// Every call uses the key it is given. No key is ever read from this machine's settings here.
 
 export const sleep = (ms, signal) => new Promise((ok, no) => {
   const t = setTimeout(ok, ms);
@@ -14,9 +16,13 @@ export const MODELS = {
   // The conversations variant of sarvam-105b never spends time on reasoning.
   chat: process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
   think: process.env.SARVAM_THINK_MODEL || 'sarvam-105b',
+  translate: process.env.SARVAM_TRANSLATE_MODEL || 'mayura:v1',
+  // Sarvam's latest TTS model is used when its name is set. A key without access to it gets FLASH.
   voice: process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash',
 };
-export const LANGUAGES = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN' };
+const FLASH = 'bulbul:v4-flash';
+export const voiceKind = (model = MODELS.voice) => (model === FLASH ? 'flash' : 'latest');
+export const LANGUAGES = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN' };
 
 export class SarvamError extends Error {
   constructor(status, body) {
@@ -44,20 +50,21 @@ async function call(path, body, key, { signal, timeout = 90_000 } = {}) {
   }
 }
 
+// criteria: { choice: when it is the right one }
+export async function decide(state, instructions, criteria, key, opt) {
+  const res = await call('/v2/systemone', { model: MODELS.route, state, questions: { angle: { type: 'choice', instructions, criteria } } }, key, opt);
+  return (await res.json()).answers.angle;
+}
+
 export async function route(question, angles, key, opt) {
-  const res = await call('/v2/systemone', {
-    model: MODELS.route,
-    state: question,
-    questions: {
-      angle: {
-        type: 'choice',
-        instructions: 'Which kind of explanation would help this person most right now?',
-        criteria: Object.fromEntries(Object.entries(angles).map(([k, a]) => [k, a.brief])),
-      },
-    },
-  }, key, opt);
-  const { choice, probabilities } = (await res.json()).answers.angle;
+  const { choice, probabilities } = await decide(question, 'Which kind of explanation would help this person most right now?', Object.fromEntries(Object.entries(angles).map(([k, a]) => [k, a.brief])), key, opt);
   return { angle: choice, probabilities };
+}
+
+// The way people talk at home: technical words stay in English.
+export async function translate({ text, language, gender = 'Male' }, key, opt) {
+  const res = await call('/translate', { model: MODELS.translate, input: text, source_language_code: 'en-IN', target_language_code: language, speaker_gender: gender, mode: 'modern-colloquial' }, key, opt);
+  return (await res.json()).translated_text.trim();
 }
 
 // Yields { mood, text } objects as soon as each JSON line is complete.
@@ -126,16 +133,18 @@ const DELIVERY = {
 // An optional local file can turn a mood into markup for expressive voice models.
 const local = await import('./local/voice-tags.mjs').catch(() => null);
 
+// Returns { audio, by }: the mp3, and which kind of voice model spoke ('latest' or 'flash').
 export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' }, key, opt) {
-  const expressive = !MODELS.voice.endsWith('flash') && local;
   const [pace, loudness] = DELIVERY[mood] || DELIVERY.neutral;
-  const res = await call('/text-to-speech', {
-    model: MODELS.voice,
-    text: expressive ? local.tag(text, mood) : text,
-    language_code: language,
-    speaker: voice,
-    ...(expressive ? {} : { pace, loudness }),
-    output_audio_codec: 'mp3',
-  }, key, opt);
-  return Buffer.from((await res.json()).audios[0], 'base64');
+  const say = async (model) => {
+    const acts = voiceKind(model) === 'latest' && local; // it acts the mood, so it needs no help with loudness
+    const res = await call('/text-to-speech', {
+      model, text: acts ? local.tag(text, mood) : text, language_code: language, speaker: voice, pace, ...(!acts && { loudness }), output_audio_codec: 'mp3',
+    }, key, opt);
+    return { audio: Buffer.from((await res.json()).audios[0], 'base64'), by: voiceKind(model) };
+  };
+  try { return await say(MODELS.voice); } catch (e) {
+    if (e.status !== 422 || MODELS.voice === FLASH) throw e; // 422: this key has no access to the latest model
+    return say(FLASH);
+  }
 }

@@ -1,6 +1,6 @@
 // npm run check: one small call to each Sarvam product, with timings. Costs under a rupee on Flash.
 import fs from 'node:fs';
-import { route, answer, speak, MODELS } from '../server/sarvam.mjs';
+import { route, answer, translate, speak, MODELS } from '../server/sarvam.mjs';
 import { buildPrompt } from '../server/prompt.mjs';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
 
@@ -28,10 +28,11 @@ await step(MODELS.chat, async (ms) => {
   if (!n) throw new Error('no lines came back');
   return `${n} lines, first after ${t1} ms`;
 });
-await step(MODELS.voice, async () => {
-  const mp3 = await speak({ ...first, voice: cast.teachers[teacher].voice }, key);
+await step(MODELS.translate, () => translate({ text: 'A server waits, and answers only when it is asked.', language: 'hi-IN' }, key));
+await step('text to speech', async () => {
+  const { audio: mp3, by } = await speak({ ...first, voice: cast.teachers[teacher].voice }, key);
   fs.mkdirSync('tmp', { recursive: true });
   fs.writeFileSync('tmp/check.mp3', mp3);
-  return `tmp/check.mp3, ${Math.round(mp3.length / 1024)} KB`;
+  return `${by}, tmp/check.mp3, ${Math.round(mp3.length / 1024)} KB`;
 });
 process.exit(failed ? 1 : 0);

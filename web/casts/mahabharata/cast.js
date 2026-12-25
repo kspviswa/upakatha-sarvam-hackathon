@@ -11,7 +11,7 @@ export const ANGLES = {
   cost: { label: 'When not to use it', brief: 'the trade-offs and limits' },
 };
 
-// Voices were chosen by ear, in English. Hindi, Tamil and Kannada still need a listen: `npm run voices`.
+// Voices were chosen by ear, in English. Hindi, Tamil and Telugu still need a listen: `npm run voices`.
 export const cast = {
   id: 'mahabharata',
   teachers: {
@@ -46,6 +46,7 @@ export const people = {
     calls: { balarama: 'brother', abhimanyu: 'little lion', arjuna: 'my friend', draupadi: 'dear friend', bhishma: 'Grandsire', drona: 'Acharya' },
   },
   subhadra: {
+    gender: 'Female',
     is: 'Sister of Krishna and Balarama, wife of Arjuna, mother of Abhimanyu.',
     known: 'While she was carrying Abhimanyu, Arjuna told her how to break into the chakravyuha, the spinning battle formation. She fell asleep before he reached the way out.',
     talks: 'Quick, warm, practical. Gives orders lovingly and expects them done. Scolds the people she loves. When she is caught out, she changes the subject.',
@@ -70,6 +71,7 @@ export const people = {
     calls: { subhadra: 'Ma', arjuna: 'Father', krishna: 'Uncle', balarama: 'Uncle', drona: 'Acharya', bhishma: 'Grandsire', yudhishthira: 'Uncle', draupadi: 'Mother' },
   },
   draupadi: {
+    gender: 'Female',
     is: 'Wife of the five Pandava brothers, close friend of Krishna.',
     known: 'Had a vessel from the sun god that fed everyone, every day, until she herself had eaten. Then it was empty until the next day.',
     talks: 'Dry, sharp, calm. Says in six words what others have avoided for an hour. Never raises her voice, which is what worries people.',

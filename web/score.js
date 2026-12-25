@@ -205,10 +205,50 @@ export class Band {
     return at;
   }
 
+  // Quiet music under the whole film, from bar to bar, which makes way whenever somebody speaks.
+  // zero: when the film began. from: where to start in it. end: when "The end" appears. cues: what is said. skies: visits to the cloud.
+  under(zero, { from = 0, end, cues, skies = [] }) {
+    const { c, out } = this, bed = c.createGain(), LOUD = 1, SOFT = 0.42, start = Math.max(from, 1.8), stop = end - 1.2;
+    if (start >= stop) return;
+    bed.connect(out);
+    const g = bed.gain;
+    g.setValueAtTime(0.0001, zero + start);
+    g.linearRampToValueAtTime(SOFT, zero + start + 1.2);
+    cues.forEach((q, i) => {
+      const next = cues[i + 1]?.t0 ?? stop;
+      if (q.t0 > start + 1.2) g.setTargetAtTime(SOFT, zero + q.t0 - 0.2, 0.09);
+      if (q.t1 > start + 1.2 && next - q.t1 > 0.7) g.setTargetAtTime(LOUD, zero + q.t1, 0.18);
+    });
+    g.setTargetAtTime(0.0001, zero + stop, 0.35); // and leaves the floor to the finale
+    this.out = bed;
+    const chords = [[-12, 0, 7], [-16, -4, 3], [-9, 3, 7], [-17, -5, 2]], tunes = [[[12, 1], [15, 0.5], [14, 0.5], [12, 2]], [[7, 1], [8, 0.5], [11, 0.5], [12, 2]], [[19, 1], [17, 0.5], [15, 0.5], [14, 2]]];
+    for (let n = 0, b = 1.8; b < stop - 0.3; n++, b += BAR) {
+      if (b < start - 0.01) continue;
+      const t = zero + b, up = skies.some((s) => b >= s.t0 && b < (s.t1 ?? Infinity)), late = b > stop * 0.72;
+      this.pluck(t, n % 2 ? 0 : -5, 0.05); this.pluck(t + 2 * BEAT, n % 4 === 3 ? -12 : 0, 0.04);
+      if (n % 2 === 0) this.strings(t, chords[(n / 2) % 4].map((k) => k + (up ? 12 : 0)), Math.min(BAR * 2.1, stop + 1 - b), 0.016, 1.1);
+      if (up) [0, 1.5, 3].forEach((k, i) => this.bell(t + k * BEAT, 0.012, hz([24, 19, 27][(i + n) % 3])));
+      else if (n % 4 === 2) this.sing(t, tunes[(n >> 2) % 3], 0.045);
+      // a light hand drum once things get going, a little fuller towards the end
+      if (n > 3 && !up) [0, 1.5, 2, 3].forEach((k, i) => this.drum(t + k * BEAT, ['ge', 'ti', 'na', 'ti'][i], late ? 0.11 : 0.07));
+    }
+    this.out = out;
+  }
+
   // Small touches inside the film.
   enter(t) { this.drum(t, 'na', 0.2); this.drum(t + 0.15, 'ti', 0.2); this.drum(t + 0.3, 'dha', 0.26); }
   gasp(t) { this.strings(t, [3, 8, 11], 0.9, 0.022); this.drum(t, 'ge', 0.22); }
   vision(t) { [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.bell(t + i * 0.11, 0.045, hz(n + 12))); this.strings(t + 0.2, [0, 7, 12], 3.4, 0.014, 0.9); }
   light(t, len) { this.bell(t, 0.05, 1176); this.strings(t, [0, 7, 12, 16], len + 1, 0.014, len * 0.4); }
-  finale(t) { this.sing(t, [[16, 0.5], [19, 0.5], [21, 0.5], [24, 2]], 0.07); this.strings(t, [-12, 0, 4, 7], BAR, 0.03, 0.2); this.groove(t, 1, 0.22); this.bell(t + BEAT * 1.5, 0.08); }
+  // The end, the way a concert ends: one phrase three times, and home on Sa. t: when it starts. len: until that last note
+  finale(t, len) {
+    const step = len / 12;
+    for (let i = 0; i < 12; i++) if (i % 4 < 3) this.drum(t + i * step, ['dha', 'ti', 'na'][i % 4], 0.2 + i * 0.012);
+    this.strings(t, [-5, 2, 7, 11], len + 0.1, 0.028, len * 0.5);
+    this.sing(t, [[7, len / BEAT / 3], [11, len / BEAT / 3], [14, len / BEAT / 3], [12, 3]], 0.075);
+    const home = t + len;
+    this.boom(home, 0.4); this.bell(home, 0.1); this.crash(home, 0.04);
+    this.strings(home, [-12, 0, 4, 7, 12], 1.9, 0.034, 0.05);
+    [0, -5, 0, -12].forEach((n, i) => this.pluck(home + i * 0.3, n, 0.07));
+  }
 }

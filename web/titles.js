@@ -4,17 +4,16 @@ import { draw } from './engine/rig.js';
 import { hall } from './engine/hall.js';
 import { PLACES } from './engine/film.js';
 import { BEAT } from './score.js';
+import { credits } from './models.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const safe = (s) => { const d = document.createElement('i'); d.textContent = s ?? ''; return d.innerHTML; };
 export const PAIRS = [['#A31621', '#C9303A'], ['#12807C', '#17918C'], ['#5B2A6E', '#7A3B90'], ['#C4761A', '#E9A21B']];
 export const LAST = { krishna: 'delight', shakuni: 'lean', drona: 'stern', bhishma: 'stern', balarama: 'angry' };
 
-export const CREW = [['Story, screenplay and dialogue', 'Sarvam 105B'], ['Voices', 'Bulbul by Sarvam'], ['Sets, camera and music', 'Your browser'], ['Created by', 'Viswa Kumar']];
-
 export class Titles {
   // cast: [{ id, credit, voice }]
-  constructor(root, { looks, cast, place }) {
+  constructor(root, { looks, cast, head }) {
     this.root = root;
     this.cast = cast;
     root.classList.add('titles');
@@ -22,9 +21,9 @@ export class Titles {
       ${cast.map(({ id, credit, voice }, i) => { const [a, b] = PAIRS[i % 4]; return `<div class="tc star ${i % 2 ? 'flip' : ''}" style="--a:${a};--b:${b};--len:${looks[id].name.length}"><i class="rays"></i>
         ${[[-1, 'think'], [1, 'neutral'], [0, LAST[id] || 'explain']].map(([turn, pose]) => `<div class="take">${draw(looks[id], pose, { turn })}</div>`).join('')}
         <i class="flash"></i><div class="name"><h2>${safe(looks[id].name)}</h2><p>${safe(credit)}</p><small>Voiced by ${safe(voice)}</small></div></div>`; }).join('')}
-      ${CREW.map(([job, who], i) => `<div class="tc credit ${i % 2 ? 'flip' : ''}"><p>${job}</p><h2>${who}</h2></div>`).join('')}`;
+      ${credits(head).map(([job, who], i) => `<div class="tc credit ${i % 2 ? 'flip' : ''}"><p>${job}</p><h2>${who}</h2></div>`).join('')}`;
     const set = el('<div class="tc backdrop"></div>');
-    set.innerHTML = (PLACES[place] || hall).layers().map((l) => l.svg).join('');
+    set.innerHTML = (PLACES[head.place] || hall).layers().map((l) => l.svg).join('');
     root.prepend(set);
     this.set = set;
     this.opening = root.querySelector('.opening');

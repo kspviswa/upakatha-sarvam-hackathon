@@ -11,7 +11,7 @@ fs.mkdirSync(dir, { recursive: true });
 const one = async (topic) => {
   const file = `${dir}/${topic.toLowerCase().replace(/\W+/g, '-').replace(/^-|-$/g, '')}`, start = Date.now(), times = [];
   try {
-    const { script, plot } = await tell({ topic, shape: process.env.SHAPE }, process.env.SARVAM_API_KEY, { on: (e) => { if (e.event !== 'line') times.push(`${e.event} ${((Date.now() - start) / 1000).toFixed(0)}s`); } });
+    const { script, plot } = await tell({ topic, shape: process.env.SHAPE, language: process.env.LANGUAGE_CODE }, process.env.SARVAM_API_KEY, { on: (e) => { if (e.event !== 'line') times.push(`${e.event} ${((Date.now() - start) / 1000).toFixed(0)}s`); } });
     const [head, ...beats] = script;
     const read = [`${head.title} (${head.place}) ${JSON.stringify(head.billing)}`, ...beats.map((b) => (b.text
       ? `${b.sky ? '^ ' : ''}${b.do === 'tell' ? 'STORYTELLER' : (b.who || 'narrator').toUpperCase()} [${b.step || ''}, ${b.mood || ''}, ${b.shot || ''}]  ${b.text}${(b.draw || []).map((d) => `\n        ${b.fresh ? '(new) ' : ''}${d.op} ${d.op === 'arrow' ? `${d.from} -> ${d.to}` : d.id}${d.inside ? ` in ${d.inside}` : ''}${d.as ? ` ${d.as}` : ''} "${d.label || ''}" on "${d.on || ''}"`).join('')}` : `    -- ${b.who} ${b.do}s [${b.mood}]`))].join('\n');

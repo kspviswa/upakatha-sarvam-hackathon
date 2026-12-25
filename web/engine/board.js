@@ -57,17 +57,18 @@ export class Board {
   find(id) { return this.live().find((i) => i.id === id && !i.markOf); }
 
   // One spoken line. draw: what mend() returned.
-  push({ draw = [], text = '' }, start, seconds) {
+  push({ draw = [], text = '', en = '' }, start, seconds) {
     // a new picture, when nothing in it is there already
     const ids = draw.flatMap((d) => [d.id, d.from, d.to]).filter(Boolean);
     if (ids.length && !ids.some((id) => this.find(id))) this.clear(start - 0.15);
     this.since = start - 0.1; // whatever this line brings in stays for the whole line
-    const low = text.toLowerCase(), n = draw.length;
+    // in a translated line, technical words are still in English. If one isn't, the English line says when.
+    const place = (word) => [text, en].map((s) => s.toLowerCase().indexOf(word) / Math.max(1, s.length)).find((k) => k >= 0) ?? -1, n = draw.length;
     let last = 0;
     draw.forEach((d, i) => {
-      const at = d.on ? low.indexOf(String(d.on).toLowerCase().trim()) : -1, even = ((i + 0.15) / (n + 0.4)) * 0.85;
+      const at = d.on ? place(String(d.on).toLowerCase().trim()) : -1, even = ((i + 0.15) / (n + 0.4)) * 0.85;
       // on its word; otherwise soon after the one before
-      last = at < 0 ? Math.min(0.88, Math.max(even, last + 0.06)) : at / Math.max(1, text.length);
+      last = at < 0 ? Math.min(0.88, Math.max(even, last + 0.06)) : at;
       this.act(d, start + Math.max(0.05, last * seconds * 0.96 - 0.12));
     });
   }

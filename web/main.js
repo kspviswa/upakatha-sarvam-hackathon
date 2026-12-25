@@ -4,7 +4,8 @@ import { Film, FILM_CSS } from './engine/film.js';
 import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
-import { Titles, TITLES_CSS, CREW } from './titles.js';
+import { Titles, TITLES_CSS } from './titles.js';
+import { credits, LANGUAGES } from './models.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
 import { keep, discard, mine, house, saved, poster, saving } from './library.js';
@@ -26,7 +27,7 @@ const players = [['krishna', -94, 1, 'explain'], ['subhadra', 1096, -1, 'delight
 });
 function layFront() {
   const front = $('.front'), W = front.clientWidth, tall = innerHeight * 0.92, small = W <= 640, unit = small ? W / 1090 : Math.min(1.1, W / 1300, tall / 1060);
-  const H = 1060 * unit + (small ? 150 : 0);
+  const H = 1060 * unit + (small ? 330 : 0);
   front.style.setProperty('--front', `${H}px`);
   front.style.setProperty('--opening', `${1000 * unit}px`);
   const x = W / 2, y = 196 * unit + 310 * unit;
@@ -51,7 +52,10 @@ TOPICS.forEach(({ name, ask, hook }, i) => {
   li.firstChild.onclick = async () => { li.firstChild.classList.add('torn'); await wait(380); await begin(ask, name); li.firstChild.classList.remove('torn'); };
   $('.tickets').append(li);
 });
-$('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(); if (topic) begin(topic, topic); else $('#topic').focus(); };
+const language = $('#language'), own = $('#own-key');
+language.onchange = () => { for (const s of document.querySelectorAll('.ticket .stub')) s.textContent = language.value === 'en' ? 'Make this film' : `Make this film in ${LANGUAGES[language.value]}`; };
+language.onchange(); // a browser may remember the last choice
+$('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(); if (!topic) $('#topic').focus(); else if (!own.value.trim()) own.focus(); else begin(topic, topic); };
 
 // The family portrait. Whoever you pick steps forward, and everybody else turns to look.
 const PORTRAIT = [['bhishma', 11, 0], ['drona', 30.5, 0], ['yudhishthira', 48.5, 0], ['arjuna', 68, 0], ['shakuni', 89, 0], ['balarama', 20, 1], ['subhadra', 39, 1], ['krishna', 57.5, 1], ['abhimanyu', 75, 1], ['draupadi', 91, 1]];
@@ -80,51 +84,55 @@ function meet(one) {
 meet(portrait.find((p) => p.id === 'krishna'));
 
 // ---------- the key ----------
+// Always the visitor's own. It lives in this tab, and nowhere else.
+const setKey = (key) => { own.value = key; if (key) sessionStorage.setItem('sarvam-key', key); else sessionStorage.removeItem('sarvam-key'); };
+own.value = sessionStorage.getItem('sarvam-key') || '';
+own.oninput = () => setKey(own.value.trim());
 const headers = () => { const k = sessionStorage.getItem('sarvam-key'); return { 'content-type': 'application/json', ...(k && { 'x-sarvam-key': k }) }; };
 const post = (path, body, signal) => fetch(`/api/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal });
 async function needKey() {
-  const { key } = await (await post('ready', {})).json();
-  if (key) return true;
+  if (own.value.trim()) { setKey(own.value.trim()); return true; }
   const box = $('#key'), field = $('input', box);
   field.value = '';
   box.returnValue = 'cancel';
   box.showModal();
   await new Promise((r) => { box.onclose = r; });
   if (box.returnValue !== 'save' || !field.value.trim()) return false;
-  sessionStorage.setItem('sarvam-key', field.value.trim());
+  setKey(field.value.trim());
   return true;
 }
 
 // ---------- making a film ----------
-const TROUBLE = { 401: 'Sarvam did not accept the key. Check it and try again.', 403: 'Sarvam did not accept the key. Check it and try again.', 429: 'Sarvam is very busy right now. Wait a few seconds and try again.' };
+const TROUBLE = { 402: 'Your Sarvam account has run out of credits.', 401: 'Sarvam did not accept the key. Check it and try again.', 403: 'Sarvam did not accept the key. Check it and try again.', 429: 'Sarvam is very busy right now. Wait a few seconds and try again.' };
 
 async function begin(topic, name) {
   audio().resume(); // this tap is what lets us play sound later
-  if (!(await needKey().catch(() => true))) return;
+  if (!(await needKey())) return;
+  const tongue = language.value, { voice } = await post('ready', {}).then((r) => r.json()).catch(() => ({}));
   const stop = new AbortController(), { signal } = stop;
   scene('making');
-  const desk = new Making(making, { looks, people, topic: name, onCancel: () => { stop.abort(); desk.close(); scene('home'); } });
-  try { await make(desk, topic, signal); }
+  const desk = new Making(making, { looks, people, topic: name, language: tongue, voices: [voice], onCancel: () => { stop.abort(); desk.close(); scene('home'); } });
+  try { await make(desk, topic, tongue, signal); }
   catch (e) {
     if (signal.aborted) return;
-    if (e.status === 401 || e.status === 403) sessionStorage.removeItem('sarvam-key');
+    if (e.status === 401 || e.status === 403) setKey('');
     console.error(e);
     desk.trouble(TROUBLE[e.status] || 'The connection to Sarvam dropped halfway. Nothing is wrong with your topic.', () => { desk.close(); begin(topic, name); });
   }
 }
 
-async function make(desk, topic, signal) {
-  const clips = {}, waiting = [], recording = [];
+async function make(desk, topic, tongue, signal) {
+  const clips = {}, voices = new Set(), waiting = [], recording = [];
   let script, open, billing, sketches, count = 0, busy = 0;
   // record three lines at a time, starting while the rest are still being written
   const record = () => {
     while (busy < 3 && waiting.length) {
       const { n, beat } = waiting.shift();
       busy++;
-      recording.push(speak(beat, signal).then((data) => { if (data) { clips[beat.text] = data; desk.voice(n, beat, data, ++count, recording.total ?? '…'); } }).finally(() => { busy--; record(); }));
+      recording.push(speak(beat, tongue, signal, (by) => { voices.add(by); desk.voicedBy([...voices]); }).then((data) => { if (data) { clips[beat.text] = data; desk.voice(n, beat, data, ++count, recording.total ?? '…'); } }).finally(() => { busy--; record(); }));
     }
   };
-  const res = await post('film', { topic }, signal);
+  const res = await post('film', { topic, language: tongue }, signal);
   if (!res.ok) throw Object.assign(new Error('film'), { status: res.status });
   for await (const e of rows(res)) {
     if (e.event === 'error') throw Object.assign(new Error(e.message), { status: e.status });
@@ -147,14 +155,15 @@ async function make(desk, topic, signal) {
   await desk.ready(script[0].title);
   desk.close();
   script[0].billing ??= billing;
+  script[0].voices = [...voices];
   // kept in this browser, so that it can be watched and downloaded again
   await keep({ topic, script, clips }).then(shelve, console.error);
   await screening(film, script);
 }
 
-async function speak(beat, signal) {
+async function speak(beat, tongue, signal, spoke) {
   for (let i = 0; i < 3 && !signal.aborted; i++) {
-    try { const r = await post('speak', { who: beat.who || 'narrator', text: beat.text, mood: beat.mood }, signal); if (r.ok) return await r.arrayBuffer(); } catch { /* try once more */ }
+    try { const r = await post('speak', { who: beat.who || 'narrator', text: beat.text, mood: beat.mood, language: tongue }, signal); if (r.ok) { const data = await r.arrayBuffer(); spoke(r.headers.get('x-voice')); return data; } } catch { /* try once more */ }
     await wait(600 * (i + 1));
   }
   return null; // the film mimes this line
@@ -178,7 +187,7 @@ function ready(script, sound) {
 }
 
 // ---------- the show ----------
-const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `Bulbul’s ${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}` }));
+const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}, an AI voice` }));
 async function save(film, script, options) { download(await video(film, { stars: starsOf(script[0]), ...options }), script[0].title); }
 
 async function screening(film, script) {
@@ -214,7 +223,7 @@ async function screening(film, script) {
     film.time = 0; film.render(0);
     const holder = document.createElement('div');
     theatre.screen.append(holder);
-    titles = new Titles(holder, { looks, cast: stars, place: head.place });
+    titles = new Titles(holder, { looks, cast: stars, head });
     main.textContent = 'Skip titles';
     main.hidden = false;
     band = new Band(0.8);
@@ -229,7 +238,7 @@ async function screening(film, script) {
     if (!skipped) {
       band.curtain(c.currentTime + 0.05, 3);
       theatre.curtains(true);
-      const start = c.currentTime + 3.05, at = band.titles(start, stars, CREW);
+      const start = c.currentTime + 3.05, at = band.titles(start, stars, credits(head));
       await wait(1100);
       theatre.dolly(1, skipped ? 1.2 : 4.4);
       if (!skipped) await titles.play(at, () => c.currentTime);
@@ -266,7 +275,7 @@ async function watch(film) {
   audio().resume();
   const { script, sound } = await film.load();
   scene('making');
-  const desk = new Making(making, { looks, people, topic: film.name || film.topic, onCancel: () => { desk.close(); scene('home'); } });
+  const desk = new Making(making, { looks, people, topic: film.name || film.topic, language: script[0].language, voices: script[0].voices, onCancel: () => { desk.close(); scene('home'); } });
   const reel = ready(script, sound);
   await reel.ready;
   if (making.hidden) return;

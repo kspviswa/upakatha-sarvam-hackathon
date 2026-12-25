@@ -15,30 +15,31 @@ turn to another guru, who cuts in with a different angle on the same question.
 
 Built for the Sarvam Year-End Hackathon, in the *Learn a New Skill* track.
 
-**Status:** the characters, animation engine and Sarvam layer are in place. The live question page is being built.
+**Status:** type a topic and it becomes a short animated film, which you can watch and download. Asking a guru during the film is being built.
 
 ## Run it
 
 You need Node 22.9 or newer. There is nothing to install.
 
 ```bash
-cp .env.example .env     # add your Sarvam key
+npm run dev              # http://localhost:5173, and type your own Sarvam key on the page
+cp .env.example .env     # only for the scripts: add your Sarvam key
 npm run check            # one small call to each Sarvam product
-npm run dev              # http://localhost:5173
 npm test
 ```
 
-The preview page at `/` plays a scripted scene and needs no key.
+Ten films in the library play without a key.
 
 ## How it uses Sarvam
 
 | Product | Job |
 |---|---|
-| **Sarvam Prism** | Reads the question and picks which angle should answer first |
-| **Sarvam 105B** | Writes the answer in character, streamed one spoken line at a time |
-| **Bulbul** | Voices each line in English, Hindi, Tamil or Kannada |
+| **Sarvam Prism** | Decides how to tell the topic: as a tale with a villain, or as a straight talk |
+| **Sarvam 105B** | Writes the story, the screenplay and the dialogue, and chooses the drawings |
+| **Mayura** | Puts every line into Hindi, Tamil or Telugu, with technical words left in English |
+| **Text to speech** | Voices every line, with Sarvam's latest TTS model if the key has access to it, and Bulbul v4 Flash otherwise |
 
-All three calls live in [`server/sarvam.mjs`](server/sarvam.mjs).
+Every film's credits name the models that worked on it. All the calls live in [`server/sarvam.mjs`](server/sarvam.mjs).
 
 ## How the animation works
 
@@ -50,7 +51,8 @@ A cast is a swappable pack (`web/casts/`). The engine doesn't know who the chara
 
 ## Your key
 
-Visitors bring their own Sarvam key. It is sent with each request, used once, and never stored or logged.
+Visitors bring their own Sarvam key. It stays in their browser tab, is sent with each request, and is never stored or logged.
+The server has no key of its own.
 
 ## Licence
 
@@ -63,3 +65,5 @@ Visitors bring their own Sarvam key. It is sent with each request, used once, an
 Hackathon organisers and judges may run and copy this project to judge it.
 
 Voices are AI-generated.
+
+Built for Sarvam Year End 2026 Hackathon. Thank you, Sarvam AI, for the hackathon credits.

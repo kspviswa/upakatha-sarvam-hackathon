@@ -143,7 +143,7 @@ export class Film {
       if (beat.shot === 'idea' && !beat.sky) this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
     }
     this.reel.finish();
-    this.touches.push({ t: this.reel.end - 0.9, play: 'finale' });
+    this.touches.push({ t: this.reel.end - 1.1, play: 'finale', len: 1.7 });
     this.set('ready');
   }
 
@@ -175,6 +175,7 @@ export class Film {
       this.playing.push(s);
     }
     this.music = this.band?.();
+    this.music?.under(this.zero, { from: this.time, end: this.reel.end, cues: this.reel.cues, skies: this.reel.skies });
     if (this.music) for (const m of this.touches) if (m.t >= this.time) this.music[m.play](this.zero + m.t, m.len);
     this.set('playing');
     const tick = () => {

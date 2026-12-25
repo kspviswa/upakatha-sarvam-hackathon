@@ -9,6 +9,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/500.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5/800.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-thambi-2@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-thambi-2@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-tammudu-2@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/baloo-tammudu-2@5/600.css">
 <link rel="stylesheet" href="./main.css">
 <body data-scene="home">
 <main id="home">
@@ -20,7 +24,10 @@
       <p>Name anything in tech. The family from the Mahabharata will act it out for you in a short film.</p>
       <form id="ask">
         <input id="topic" name="topic" maxlength="200" autocomplete="off" placeholder="What do you want to understand?" aria-label="What do you want to understand?">
+        <input id="own-key" type="password" autocomplete="off" spellcheck="false" placeholder="Your Sarvam API key" aria-label="Your Sarvam API key">
+        <select id="language" aria-label="Language of the film"><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="te">Telugu</option></select>
         <button>Make the film</button>
+        <p class="note">Films are made with your key only. It stays in this browser tab. <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">Get a key</a></p>
       </form>
       <a class="ready" href="#library" hidden>Or watch one that’s ready</a>
     </div>
@@ -44,7 +51,8 @@
     <div class="who" aria-live="polite"><h3></h3><p></p><p></p></div>
   </section>
   <footer>
-    <p>The stories are new. They are not episodes from the epic. Sarvam 105B writes them, and the voices are AI voices by Sarvam’s Bulbul.</p>
+    <p class="built">Built for Sarvam Year End 2026 Hackathon. Thank you, Sarvam AI, for the hackathon credits.</p>
+    <p>The stories are new. They are not episodes from the epic. Sarvam’s models write them, and all the voices are AI voices by Sarvam.</p>
     <p>Made by <a href="https://bytebanyan.com">Viswa Kumar, ByteBanyan</a>. <a href="https://github.com/kspviswa/upakatha-sarvam-hackathon">See how it works</a></p>
   </footer>
 </main>
@@ -53,7 +61,7 @@
 <dialog id="key">
   <form method="dialog">
     <h2>Add your Sarvam key</h2>
-    <p>Your films are written and voiced by Sarvam, using your own key. It stays in this browser tab and is never stored. You can get one at <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">dashboard.sarvam.ai</a>.</p>
+    <p>Your films are written and voiced by Sarvam, using your own key. It stays in this browser tab, and our server never stores it. You can get one at <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">dashboard.sarvam.ai</a>.</p>
     <input type="password" autocomplete="off" spellcheck="false" aria-label="Sarvam API key" placeholder="Paste your key">
     <div><button value="save">Make the film</button><button class="plain" value="cancel" formnovalidate>Not now</button></div>
   </form>

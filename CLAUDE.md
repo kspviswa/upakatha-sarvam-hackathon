@@ -55,7 +55,7 @@ Two layers, and they never mix:
 | `scripts/film.mjs` | `npm run film -- docker pki` takes scripts from `tmp/stories/`, records the voices, and puts the films in the library |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
-| `server/sarvam.mjs` | Done: `route` (Prism), `write` and `answer` (105B), `speak` (Bulbul). Waits and retries when rate limited |
+| `server/sarvam.mjs` | Done: `decide` and `route` (Prism), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
 | `server/index.mjs` | Serves the pages, `/api/film`, `/api/speak` and the questions |
 | `server/prompt.mjs` | Written for the old question-only design |
 | `web/popup.js` | **To build** |
@@ -128,7 +128,9 @@ before a line depends on its mood: anger answers at once, sadness takes a moment
 - It is never perfectly still, and scenery further away moves less (`layers()` in each place).
 - With reduced motion on, it only cuts.
 
-**Voice follows mood.** Bulbul takes pace and loudness, so sad is slower and softer, anger louder and faster.
+**Music.** `Band.under()` plays quietly under the whole film, makes way for every line, and ends on the finale. All in code.
+
+**Voice follows mood.** Bulbul v4 Flash takes pace and loudness, so sad is slower and softer, anger louder and faster.
 
 **Places.** Hall, garden, kitchen, war camp, riverbank. Drawn with `Pen`, same floor line, one file each in `web/engine/places/`.
 
@@ -160,7 +162,7 @@ the interrupted line from its beginning, then carries on.
 | Endpoint | In | Out |
 |---|---|---|
 | `POST /api/film` | `topic`, `about` (optional line about the user) | one JSON object per line: `ideas`, `draft`, `story`, `screenplay`, `line`, `script`, or `error` |
-| `POST /api/ready` | | `key`: whether a key is available |
+| `POST /api/ready` | | `voice`: `latest` or `flash` |
 | `POST /api/route` | `question`, `exclude` (guru ids on stage) | `teacher` |
 | `POST /api/ask` | `teacher`, `question`, `soFar`, `about`, `language` | `{mood,text}` lines |
 | `POST /api/speak` | `who`, `text`, `mood`, `language` | mp3 |
@@ -178,14 +180,13 @@ if a film is weak, fix the instructions.
 2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). The director's notes on every numbered line: step, mood,
    shot, what they feel, silent reactions, and a funny credit for each of the cast. `direct()` puts the notes on the
    writer's lines, so nothing the writer wrote can get lost. Then `repair`.
-3. **Dialogue** (`sarvam-105b-conversations`, about 0.4 seconds a line). One call per line. Each character says the
-   writer's line their own way, knowing only their part and what has been said aloud so far.
+3. **Dialogue.** Every line is spoken as the writer wrote it. Only the narrator's opening is written here. Then, for other
+   languages, Mayura translates each line.
 
 4. **Pictures** (`sarvam-105b-conversations`, about 3 seconds, while the dialogue is written). See The cloud. Three attempts at
    once, and the one that shows most is used.
 
-**Lines that explain are spoken exactly as the writer wrote them.** In the other lines every technical word must survive, or the
-writer's line is used. **Never give the thinking model numbers to keep to** (words per line, lines per film): it spends all its
+**Never give the thinking model numbers to keep to** (words per line, lines per film): it spends all its
 room counting them, and returns nothing.
 
 **The film must teach.** After it, a stranger can say what problem the technology solves, how, and what the catch is.
@@ -220,9 +221,11 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 - Krishna is worshipped. He can be funny, but never the butt of the joke. No jokes about Draupadi's humiliation.
 - The engine must not know about any character. Anything specific goes in the cast pack. Other casts will follow.
 - No image files for characters. If a drawing looks wrong, fix `rig.js` or `looks.js`, then look at the pose sheet.
-- Visitors bring their own key: `sessionStorage`, sent as `x-sarvam-key`, never logged or stored.
+- Visitors bring their own key, on the form: `sessionStorage`, sent as `x-sarvam-key`, never logged or stored. The server never uses a key of its own.
+- The newest voice model is only ever called "Sarvam's latest TTS model". Its name goes in `SARVAM_TTS_MODEL` in `.env`, never in this repo.
+- The workflow screen and the credits name the model that did each job (`web/models.js`), and only those that really did.
 - Don't add fact-checking or caution to answers. This is a fun project, and 105B's answer is the answer.
-- Hindi, Tamil and Kannada in their own script, with technical words in English. No romanised text to Bulbul.
+- Hindi, Tamil and Telugu by Mayura, in their own script, with technical words in English letters. No romanised text to the voices.
 - Licence: CC BY-NC 4.0 for everything (`LICENSE`). Commercial use goes through contact@bytebanyan.com. Call the project "source-available", never "open source".
 - Plain words in the interface. It should feel like a film, not a chat window.
 - Look at the result: screenshot new drawings and camera framings before calling them done.
@@ -238,7 +241,7 @@ keep `story.mjs` and `sarvam.mjs` free of Node-only modules where possible, and 
 
 - Verified: front-view drawing, preview page, server and stream parsing. `npm run check` passes against the real
   Sarvam API, and the voices in `cast.js` were chosen by ear in English.
-- **Not verified:** the voices in Hindi, Tamil and Kannada.
+- **Not verified:** the voices in Hindi, Tamil and Telugu.
 
 ## Build order
 
@@ -254,7 +257,7 @@ keep `story.mjs` and `sarvam.mjs` free of Node-only modules where possible, and 
 6. **`web/index.html`:** topic, language, optional line about you, then the film. Done, except the language and the line about you.
 7. **The pop-up**, as specified above.
 8. **Garden, riverbank, war camp,** and a kitchen. Done.
-9. **Hindi, Tamil and Kannada,** chosen before the film starts.
+9. **Hindi, Tamil and Telugu,** chosen on the form. Done.
 10. **Saved films** in `web/samples/`, with script and audio, playable without a key. Done, and downloadable as MP4.
 11. **"That was slop" button:** saves the topic, script or answer, and language, for product feedback to Sarvam.
 12. **README:** rewrite it for the film. It still describes the old design.

@@ -3,6 +3,7 @@
 import { draw } from './engine/rig.js';
 import { clipName } from './engine/stage.js';
 import { voiceOf } from './casts/mahabharata/cast.js';
+import { LANGUAGES } from './models.js';
 import { looks } from './casts/mahabharata/looks.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -64,7 +65,7 @@ function art({ cast, title }, n) {
 // film: from house() or mine(). play(film), save(film, onProgress) and remove(film) do the work.
 export function poster(film, { play, save, remove }) {
   const { head } = film, li = el(`<li class="poster"><button class="see">${art(head, hash(film.topic))}<span class="unseen">Play</span></button><div class="under"><strong></strong><span class="does"><button class="get">Download</button></span></div></li>`);
-  li.querySelector('strong').textContent = film.name || film.topic;
+  li.querySelector('strong').textContent = `${film.name || film.topic}${LANGUAGES[head.language] && head.language !== 'en' ? `, in ${LANGUAGES[head.language]}` : ''}`;
   li.querySelector('.see').setAttribute('aria-label', `Play ${head.title}, a film about ${film.name || film.topic}`);
   li.querySelector('.see').onclick = () => play(film);
   const get = li.querySelector('.get');

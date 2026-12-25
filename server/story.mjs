@@ -1,14 +1,15 @@
 // Any topic becomes a film script in four passes, all written by Sarvam 105B:
 //   1. story       somebody has the very problem this technology was invented for, and solves it the same way
 //   2. screenplay  the story as a film: how each line is felt and filmed, who reacts, who gets which credit
-//   3. dialogue    each character says their own lines their own way, hearing only what has been said so far
+//   3. dialogue    the narrator's opening, and every line as the writer wrote it
 //   4. pictures    which drawings appear in the sky while somebody explains, and on which word
+// Before that, Prism chooses how to tell it. After it, Mayura puts each line into the viewer's language.
 import { people } from '../web/casts/mahabharata/cast.js';
 import { MOODS } from '../web/engine/moods.js';
 import { repair, skies } from '../web/engine/script.js';
 import { THINGS } from '../web/engine/things.js';
 import { sketch } from '../web/engine/board.js';
-import { write, sleep } from './sarvam.mjs';
+import { write, decide, translate, sleep, LANGUAGES } from './sarvam.mjs';
 
 const PLACES = { hall: 'the palace hall', kitchen: 'the palace kitchen', garden: 'the palace garden', camp: 'the army camp, among the tents', river: 'the steps by the river' }; // only places that are drawn
 const STORYTELLER = 'krishna';
@@ -65,7 +66,7 @@ STANDS FOR: the real parts of the technology, and in a few everyday words what e
   },
 };
 
-const storyPrompt = (topic, about, { who, idea, others, shape }) => [
+export const storyPrompt = (topic, about, { who, idea, others, shape }) => [
   { role: 'system', content: `You are the best teacher in the country, and you also write family comedy for television. You write very short animated films, a little over a minute long, in which ${SHAPES[shape].what}, and the viewer suddenly understands a piece of technology.
 
 THE PEOPLE YOU CAN USE
@@ -149,22 +150,30 @@ function lines(plot) {
   return out.flatMap((l) => halves(l.draft).map((draft) => ({ ...l, ...(draft && { draft }) })));
 }
 
+// Prism chooses the shape that two of the three writers will use.
+const leadShape = (topic, key, signal) => decide(topic, 'A short film will explain this topic in technology. Which way of telling it would make a beginner understand it best?', {
+  tale: 'It was invented step by step, each time because somebody broke or outgrew the way before: security, networks, scaling, anything with an attacker or a history of failures',
+  straight: 'It is a tool or an idea that is clearest when two people simply talk through its parts and what each one does',
+}, key, { signal }).then((r) => (SHAPES[r.choice] ? r.choice : null), () => null);
+
 // Inventing takes real thinking, and some attempts take twice as long as others. So three
 // writers start together, and the editor chooses among whatever is ready soon after the first.
 export async function story(topic, about, key, { signal, on = () => {}, shape } = {}) {
   const others = new AbortController(), ready = [], failed = [];
   const stop = signal ? AbortSignal.any([signal, others.signal]) : others.signal;
+  const choosing = shape ? null : leadShape(topic, key, signal);
   const advice = await write(ideasPrompt(topic), key, { max: 500, temperature: 0.9, signal }).catch((e) => { if (e.status) throw e; return ''; });
   const ideas = [...advice.matchAll(/^\W*(?:\d\W*)?(\w+)\W+(wants .+)$/gm)].map(([, who, idea]) => ({ who: who.toLowerCase(), idea: idea.replace(/\*/g, '').trim() })).filter((i) => people[i.who]).slice(0, 3);
   for (const who of ['abhimanyu', 'draupadi', 'balarama']) if (ideas.length < 3) ideas.push({ who, idea: 'has this very problem today' });
   // everybody gets a different company to write for, so that the films don't all have the same cast
-  const shapes = shape ? [shape, shape, shape] : shuffle(['tale', 'straight', Math.random() < 0.5 ? 'tale' : 'straight']);
+  const lead = await choosing;
+  const shapes = shape ? [shape, shape, shape] : shuffle(['tale', 'straight', lead || (Math.random() < 0.5 ? 'tale' : 'straight')]);
   ideas.forEach((i, k) => {
     i.shape = shapes[k];
     i.others = shuffle(Object.keys(people[i.who].calls).filter((id) => people[id])).slice(0, 3);
     if (SHAPES[i.shape].company) i.others = [...new Set(SHAPES[i.shape].company(i.others))].filter((id) => id !== i.who);
   });
-  on({ event: 'ideas', ideas: ideas.map((i) => ({ who: i.who, idea: SHAPES[i.shape].start || i.idea, shape: SHAPES[i.shape].name })) });
+  on({ event: 'ideas', lead, ideas: ideas.map((i) => ({ who: i.who, idea: SHAPES[i.shape].start || i.idea, shape: SHAPES[i.shape].name })) });
   const writers = ideas.map((idea, i) => write(storyPrompt(topic, about, idea), key, { think: true, signal: stop })
     .then((s) => { if (lines(s).length < 8) return failed.push(s); on({ event: 'draft', i, title: part(s, 'TITLE') }); return ready.push({ s, i }); }, (e) => { failed.push(e); if (failed.length === 3) throw e; }));
   await Promise.any(writers.map((w) => w.then(() => { if (!ready.length) throw failed.at(-1); })))
@@ -245,82 +254,36 @@ export async function screenplay(topic, plot, key, { signal } = {}) {
 }
 
 // ---------- 3. dialogue ----------
-// What one character is told before saying one line. They never see the story, so nobody can
-// answer a question that hasn't been asked, or give away the end.
-function linePrompt(id, { topic, truth, limit, head, beat, said, next, last }) {
-  const p = people[id], to = people[beat.to] && Name(beat.to), calls = p?.calls[beat.to], called = calls && said.some((l) => l.startsWith(`${Name(id)}:`) && l.toLowerCase().includes(calls.toLowerCase()));
-  if (!p) {
-    return [
-      { role: 'system', content: 'You are the narrator of a short, warm, funny animated film about the people of the Mahabharata. Say the one opening line, like someone starting a good story among friends: where we are, who is there, and what is bothering one of them. One sentence, 8 to 20 words, in plain everyday words, a little amused. Keep every fact you are given and add none. No poetry. Answer with the spoken words only.' },
-      { role: 'user', content: `Place: ${PLACES[head.place] || PLACES.hall}. There: ${head.open.map(Name).join(' and ')}.\nWhat to tell: ${beat.does}\nThe first line after yours: ${next?.draft || ''}` },
-    ];
-  }
-  if (beat.do === 'tell') {
-    return [
-      { role: 'system', content: `You are ${Name(id)}, telling this story to the viewer from the sky, while drawings of the real technology appear. ${p.talks}
-You get your next line as the writer wrote it. Say it the way you would, straight to the viewer.
-- Keep what it means, every fact, and the real name of every part. If it is already good, change nothing.
-- It must be true. How it works: ${truth} What it does not do: ${limit}
-- One or two short sentences, at most 26 words, easy to say aloud. No comparison, no poetry, no lesson for life.
-Answer with the spoken words only.` },
-      { role: 'user', content: `SAID SO FAR\n${said.join('\n') || '(nothing yet)'}\n\nYOUR LINE\n"${beat.draft}"` },
-    ];
-  }
-  return [
-    { role: 'system', content: `You are an actor. You play ${Name(id)} in a short, warm, funny animated film about the people of the Mahabharata. ${p.is}
-How ${Name(id)} talks: ${p.talks}
-${head.parts?.[id] ? `In this film: ${head.parts[id]}` : ''}
-
-You get what has been said so far, and your next line as the writer wrote it. Say it the way ${Name(id)} would.
-- Keep what it means, every fact, every name and number, and the joke. If it already sounds like you, change nothing.
-- Make it easy to say aloud: contractions, short plain words. It must be a complete, correct sentence, and follow from the very last thing that was said.
-- Add nothing new. Never old-fashioned, poetic or wise.
-- Your nature shows in what you notice and care about, not in a catchphrase. Never repeat a phrase that has been used before.
-- Never open with "Oh", "Wait", "Ah", "Hm", "So" or a name. Don't open the way an earlier line did.
-- 4 to 18 words. Never more than 22.
-- ${calls && !called ? `${Name(id)} may call ${to} "${calls}" once.` : 'Don\'t call anybody by a name or a pet name in this line.'}
-Answer with the spoken words only: no name, no quotation marks, no stage directions.` },
-    { role: 'user', content: `SAID SO FAR
-${said.length ? said.join('\n') : '(nothing yet)'}
-
-YOUR LINE${to ? `, to ${to}` : ''}
-"${beat.draft}"
-How you feel: ${beat.feels || beat.mood || 'relaxed'}. Let it show in the words you choose, without naming the feeling.
-${['name', 'match'].includes(beat.step) ? `This is the moment the viewer understands ${topic}. Keep the names and the matching parts exactly. It works like this: ${truth}\nUp to 26 words.\n` : ''}${beat.step === 'catch' ? `It must be true: ${limit}\nUp to 24 words.\n` : ''}${last ? 'This is the last line of the film.\n' : ''}${next?.do === 'say' ? `\nRight after you, ${Name(next.who)} says: "${next.draft}" Your line has to lead there.` : ''}` },
-  ];
-}
+const narratorPrompt = ({ head, beat, next }) => [
+  { role: 'system', content: 'You are the narrator of a short, warm, funny animated film about the people of the Mahabharata. Say the one opening line, like someone starting a good story among friends: where we are, who is there, and what is bothering one of them. One sentence, 8 to 20 words, in plain everyday words, a little amused. Keep every fact you are given and add none. No poetry. Answer with the spoken words only.' },
+  { role: 'user', content: `Place: ${PLACES[head.place] || PLACES.hall}. There: ${head.open.map(Name).join(' and ')}.\nWhat to tell: ${beat.does}\nThe first line after yours: ${next?.draft || ''}` },
+];
 
 const clean = (s) => s.split('\n').filter((l) => l.trim())[0].replace(/^\**\w+\**:\s*/, '').replace(/\*[^*]+\*|\([^)]*\)/g, '').replace(/^["“'\s]+|["”'\s]+$/g, '').trim();
 
 // Yields each beat as soon as its words are ready.
-// Lines that teach are said exactly as written, and in any other line the technical words must survive.
-const TEACHES = ['name', 'match', 'catch'];
 const words = (s) => s.toLowerCase().match(/[a-z]{4,}/g) || [];
 const COMMON = new Set('that this with from into they them their then than when what where which while your yours have been will would could every each only same because before after first second third over under does doing make makes made keep keeps need needs just also more most other another without inside still even there here some such very like'.split(' '));
 const stem = (w) => w.replace(/(ing|ed|es|s)$/, '');
 // the words of a line that belong to the technology
 const termsIn = (line, ...facts) => { const real = new Set(words(facts.join(' ')).filter((w) => !COMMON.has(w)).map(stem)); return [...new Set(words(line).map(stem))].filter((w) => real.has(w)); };
 
-export async function* dialogue(topic, plot, [head, ...beats], key, { signal } = {}) {
-  const said = [], truth = part(plot, 'HOW IT WORKS'), limit = part(plot, 'CATCH'), called = part(plot, 'NAME').split(/[\n(,]/)[0].trim();
+// Lines are said as written. Rewriting them one by one, without seeing the whole scene, changed what good lines meant.
+export async function* dialogue(topic, [head, ...beats], key, { signal } = {}) {
   yield { ...head, topic };
   for (const [i, beat] of beats.entries()) {
-    if (!beat.does && !beat.draft) { yield beat; continue; }
-    const rest = beats.slice(i + 1), id = beat.do === 'narrate' ? 'narrator' : beat.who;
-    const about = { topic, truth, limit, head, beat, said, next: rest[0], last: !rest.some((b) => b.draft) };
-    const fixed = beat.draft && (beat.do === 'tell' || TEACHES.includes(beat.step)) && beat.draft.split(' ').length <= 32;
-    let text = fixed ? beat.draft : clean(await write(linePrompt(id, about), key, { signal, temperature: 0.6 }));
-    if (!fixed && beat.draft) {
-      const kept = new Set(words(text).map(stem)), terms = termsIn(beat.draft, truth, limit);
-      if (terms.length > 1 && terms.some((w) => !kept.has(w))) text = beat.draft;
+    if (beat.draft) yield { ...beat, text: beat.draft };
+    else if (!beat.does) yield beat;
+    else {
+      const text = clean(await write(narratorPrompt({ head, beat, next: beats[i + 1] }), key, { signal, temperature: 0.6 }));
+      yield { ...beat, text: text.match(/^.+?[.!?](?=\s|$)/)?.[0] || text }; // one sentence, however much was written
     }
-    if (id === 'narrator') text = text.match(/^.+?[.!?](?=\s|$)/)?.[0] || text; // one sentence, however much was written
-    // the line that names the technology must still name it
-    if (beat.draft && beat.draft.split(' ').length <= 30 && (!text || (called && beat.draft.toLowerCase().includes(called.toLowerCase()) && !text.toLowerCase().includes(called.toLowerCase())))) text = beat.draft;
-    said.push(`${Name(id)}: ${text}`);
-    yield { ...beat, text };
   }
 }
+
+// ---------- the viewer's language ----------
+// The way people in tech really talk: English words in English letters, inside the grammar of their own language.
+const inTongue = (beat, language, key, opt) => translate({ text: beat.text, language: LANGUAGES[language], gender: people[beat.who]?.gender }, key, opt);
 
 // ---------- 4. pictures ----------
 const CATALOGUE = Object.entries(THINGS).map(([id, { about }]) => `${id}: ${about}`).join('\n');
@@ -365,22 +328,34 @@ export async function pictures(topic, plot, play, key, { signal } = {}) {
 
 // The whole thing. on(event) hears about every piece of work as it is finished:
 //   ideas, draft, story, screenplay, then a line for every spoken line, then pictures, then script.
-export async function tell({ topic, about, shape }, key, { on = () => {}, signal } = {}) {
-  const plot = await story(topic, about, key, { signal, on, shape });
+// language: en, hi, ta or te. The story is thought out in English, and spoken in that language.
+export async function tell({ topic, about, shape, language = 'en' }, key, { on = () => {}, signal } = {}) {
+  const made = new Set();
+  const plot = await story(topic, about, key, { signal, shape, on: (e) => { if (e.lead) made.add('prism'); on(e); } });
   const play = await screenplay(topic, plot, key, { signal });
   const drawing = pictures(topic, plot, play, key, { signal }).catch(() => []);
   const [head, ...beats] = play;
   on({ event: 'screenplay', title: head.title, place: head.place, cast: head.cast, open: head.open, billing: head.billing, beats: beats.map((b) => ({ do: b.do, who: b.who, mood: b.mood, shot: b.shot })) });
   const script = [];
-  for await (const beat of dialogue(topic, plot, play, key, { signal })) {
+  let told = Promise.resolve(); // lines are translated side by side, and handed on in order
+  for await (const beat of dialogue(topic, play, key, { signal })) {
     const { does, draft, feels, how, parts, ...keep } = beat; // notes for the actors, not for the film
-    if (keep.text) on({ event: 'line', n: script.length - 1, beat: keep });
+    const n = script.length - 1;
     script.push(keep);
+    if (!keep.text) continue;
+    const other = language !== 'en' && inTongue(keep, language, key, { signal }).catch(() => ''); // a line that fails stays in English
+    told = told.then(async () => {
+      const text = other && await other;
+      if (text) { made.add('translate'); keep.en = keep.text; keep.text = text; }
+      if (!signal?.aborted) on({ event: 'line', n, beat: keep });
+    });
   }
+  await told;
   // without pictures the film still plays, so a failure here is no reason to stop
   for (const { line, draw } of await drawing) { const b = script.find((x) => x.line === line && x.text); if (b) b.draw = draw; }
   for (const b of script) delete b.line;
   skies(script);
+  Object.assign(script[0], { language, made: [...made] });
   on({ event: 'pictures', lines: script.flatMap((b, n) => (b.draw?.length ? [{ n: n - 1, draw: b.draw }] : [])) });
   on({ event: 'script', script });
   return { script, plot, play };

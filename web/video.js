@@ -3,7 +3,8 @@
 import { Painter } from './engine/paint.js';
 import { audio } from './engine/player.js';
 import { Band, BEAT } from './score.js';
-import { CREW, LAST, PAIRS } from './titles.js';
+import { LAST, PAIRS } from './titles.js';
+import { credits } from './models.js';
 
 const FPS = 30, SIZE = [1280, 794];
 
@@ -93,10 +94,11 @@ export async function video(film, { stars, signal, onProgress = () => {} }) {
   if (!look || !hear) throw cannot();
 
   // the sound first, all at once: the band plays the titles, then the voices with the band's small touches
-  const START = 0.15, crew = CREW, probe = new Band(0.8, new OfflineAudioContext(2, 1, hear.sampleRate)), at = probe.titles(START, stars, crew), length = at.film + film.reel.length;
+  const START = 0.15, crew = credits(film.head), probe = new Band(0.8, new OfflineAudioContext(2, 1, hear.sampleRate)), at = probe.titles(START, stars, crew), length = at.film + film.reel.length;
   const c = new OfflineAudioContext(2, Math.ceil(length * hear.sampleRate), hear.sampleRate);
   new Band(0.8, c).titles(START, stars, crew);
   const band = new Band(0.85, c);
+  band.under(at.film, { end: film.reel.end, cues: film.reel.cues, skies: film.reel.skies });
   for (const m of film.touches) band[m.play](at.film + m.t, m.len);
   for (const cue of film.reel.cues) if (cue.buffer) { const s = c.createBufferSource(); s.buffer = cue.buffer; s.connect(c.destination); s.start(at.film + cue.t0); }
   const mix = await c.startRendering();
