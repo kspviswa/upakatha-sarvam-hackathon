@@ -62,9 +62,10 @@ html { scroll-behavior: smooth; }
 .library h2 + p { margin: 8px 0 24px; }
 .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 30px 22px; }
 .poster { min-width: 0; content-visibility: auto; contain-intrinsic-size: 220px 380px; }
-.poster .see { display: block; width: 100%; padding: 0; background: var(--night); border: 5px solid var(--ink); border-radius: 8px 10px 7px 9px; overflow: hidden; aspect-ratio: 3 / 4; }
+.poster .see { position: relative; display: block; width: 100%; padding: 0; background: var(--night); border: 5px solid var(--ink); border-radius: 8px 10px 7px 9px; overflow: hidden; aspect-ratio: 3 / 4; }
 .poster .see > svg { display: block; width: 100%; height: 100%; transition: transform .25s; }
 .poster .see:hover > svg, .poster .see:focus-visible > svg { transform: scale(1.04); }
+.poster .tongue { position: absolute; left: 9px; top: 9px; background: var(--rice); color: var(--ink); font-weight: 700; font-size: 15px; line-height: 1.2; padding: 5px 10px 3px; border-radius: 8px 10px 7px 9px; }
 .poster .under { display: grid; gap: 2px; padding: 9px 2px 0; }
 .poster strong { font-weight: 800; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
 .poster .does button { background: none; border: 0; padding: 4px 0; margin-right: 18px; font-weight: 600; font-size: 16px; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
@@ -225,6 +226,7 @@ dialog input { width: 100%; margin: 18px 0; background: #FFFDF6; border: 4px sol
   h2, .family h2 { font-size: 33px; }
   .who { grid-template-columns: 124px minmax(0, 1fr); gap: 14px; }
   .posters { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
+  .poster .tongue { left: 5px; top: 5px; font-size: 12px; padding: 4px 7px 2px; }
   .writers { gap: 10px; } .writers p { font-size: 14px; line-height: 1.2; } .writers b { font-size: 17px; } .writers i { font-size: 16px; }
   .niche { height: 20vh; max-width: 100%; }
   .job { flex-wrap: wrap; gap: 2px 14px; } .job h2 { width: 100%; }

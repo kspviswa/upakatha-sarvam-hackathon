@@ -45,7 +45,7 @@ for (const [id, by] of Object.entries(spoke)) {
 
 // what the front page shows
 const index = TOPICS.map((t) => ({ id: slug(t.name), name: t.name, topic: t.ask })).filter((t) => fs.existsSync(`${dir}/${t.id}.json`))
-  .map((t) => { const [{ title, cast }] = JSON.parse(fs.readFileSync(`${dir}/${t.id}.json`, 'utf8')); return { ...t, head: { title, cast } }; });
+  .map((t) => { const [{ title, cast, language }] = JSON.parse(fs.readFileSync(`${dir}/${t.id}.json`, 'utf8')); return { ...t, head: { title, cast, language } }; });
 fs.writeFileSync(`${dir}/index.json`, `[\n${index.map((f) => JSON.stringify(f)).join(',\n')}\n]\n`);
 console.log(`${index.length} films in the library, ${failed} lines failed`);
 process.exit(failed ? 1 : 0);

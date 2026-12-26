@@ -4,6 +4,7 @@ export const MODELS = {
   latest: 'Sarvam’s latest TTS model', flash: 'Sarvam Bulbul v4 Flash',
 };
 export const LANGUAGES = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu' };
+export const TONGUES = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు' }; // as their own speakers write them
 export const voiceBy = (voices) => [...new Set(voices?.length ? voices : ['flash'])].map((v) => MODELS[v] || MODELS.flash).join(' and ');
 
 // On every film, in the player and in the video file
