@@ -2,9 +2,11 @@
 // Takes the script from tmp/stories/ (npm run stories writes them), saves it in web/samples/, and records
 // the voices. Lines already recorded are kept. Clips no longer in the script are listed.
 // --again records every line afresh, for example with a newer voice model.
+// --in=ta makes a second film from one already in the library, translated line by line: npm run film -- pki --in=ta
 // Without a name: every topic on the front page that has a script.
 import fs from 'node:fs';
-import { speak } from '../server/sarvam.mjs';
+import { speak, LANGUAGES as CODES } from '../server/sarvam.mjs';
+import { inTongue, temper } from '../server/story.mjs';
 import { voiceOf } from '../web/casts/mahabharata/cast.js';
 import { clipName } from '../web/engine/stage.js';
 import { TOPICS } from '../web/topics.js';
@@ -12,16 +14,31 @@ import { skies } from '../web/engine/script.js';
 
 const slug = (s) => s.toLowerCase().replace(/\W+/g, '-').replace(/^-|-$/g, '');
 const from = (t) => `tmp/stories/${slug(t.ask)}.json`, dir = 'web/samples';
-const again = process.argv.includes('--again'), wanted = process.argv.slice(2).filter((a) => !a.startsWith('--')), films = TOPICS.map((t) => ({ ...t, id: slug(t.name) })).filter((t) => (wanted.length ? wanted.includes(t.id) : fs.existsSync(from(t))));
+const again = process.argv.includes('--again'), wanted = process.argv.slice(2).filter((a) => !a.startsWith('--')), tongue = process.argv.find((a) => a.startsWith('--in='))?.slice(5), key = process.env.SARVAM_API_KEY;
+if (tongue && (!CODES[tongue] || tongue === 'en' || !wanted.length)) throw new Error('Say which film, and one of hi, ta, te: npm run film -- pki --in=ta');
+const write = (id, script) => fs.writeFileSync(`${dir}/${id}.json`, `[\n${script.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`), read = (id) => JSON.parse(fs.readFileSync(`${dir}/${id}.json`, 'utf8'));
+let films = TOPICS.map((t) => ({ ...t, id: slug(t.name) })).filter((t) => (wanted.length ? wanted.includes(t.id) : fs.existsSync(from(t))));
 let failed = 0;
 const spoke = {}; // which voice models spoke in which film
 fs.mkdirSync(dir, { recursive: true });
 
+if (tongue) {
+  films = films.map((t) => ({ ...t, first: t.id, id: `${t.id}-${tongue}` }));
+  await Promise.all(films.filter((t) => again || !fs.existsSync(`${dir}/${t.id}.json`)).map(async (t) => {
+    const script = read(t.first), said = script.filter((b) => b.text && b.do !== 'narrate'), moods = await temper(said, key);
+    said.forEach((b, i) => { b.mood = moods[i]; });
+    script.forEach((b, i) => { if (b.reacts) b.reacts = script[i + 1].mood; });
+    await Promise.all(script.filter((b) => b.text).map(async (b) => { const text = await inTongue(b, tongue, key); b.en = b.text; b.text = text; }));
+    script[0] = { ...script[0], language: tongue, made: [...new Set([...(script[0].made || []), 'translate'])], voices: [] };
+    write(t.id, script);
+  }));
+}
+
 const todo = films.flatMap((t) => {
-  if (fs.existsSync(from(t))) {
+  if (!tongue && fs.existsSync(from(t))) {
     const script = JSON.parse(fs.readFileSync(from(t), 'utf8'));
     skies(script);
-    fs.writeFileSync(`${dir}/${t.id}.json`, `[\n${script.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`);
+    write(t.id, script);
   }
   fs.mkdirSync(`${dir}/${t.id}`, { recursive: true });
   const lines = JSON.parse(fs.readFileSync(`${dir}/${t.id}.json`, 'utf8')).filter((b) => b.text).map((b) => { const voice = voiceOf(b.who || 'narrator'); return { ...b, voice, file: `${dir}/${t.id}/${clipName(voice, b)}` }; });
@@ -31,20 +48,20 @@ const todo = films.flatMap((t) => {
 });
 await Promise.all([0, 1, 2, 3].map(async () => {
   for (let l; (l = todo.shift());) {
-    try { const { audio, by } = await speak({ ...l, language: 'en-IN' }, process.env.SARVAM_API_KEY); fs.writeFileSync(l.file, audio); (spoke[l.film] ??= new Set()).add(by); }
+    try { const { audio, by } = await speak({ ...l, language: CODES[tongue || 'en'] }, key); fs.writeFileSync(l.file, audio); (spoke[l.film] ??= new Set()).add(by); }
     catch (e) { failed++; console.log('FAIL ', l.file, l.who, e.message); }
   }
 }));
 
 // the credits say which voice model spoke
 for (const [id, by] of Object.entries(spoke)) {
-  const file = `${dir}/${id}.json`, script = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const script = read(id);
   script[0].voices = [...new Set([...(again ? [] : script[0].voices || []), ...by])];
-  fs.writeFileSync(file, `[\n${script.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`);
+  write(id, script);
 }
 
 // what the front page shows
-const index = TOPICS.map((t) => ({ id: slug(t.name), name: t.name, topic: t.ask })).filter((t) => fs.existsSync(`${dir}/${t.id}.json`))
+const index = TOPICS.flatMap((t) => Object.keys(CODES).map((l) => ({ id: slug(t.name) + (l === 'en' ? '' : `-${l}`), name: t.name, topic: t.ask }))).filter((t) => fs.existsSync(`${dir}/${t.id}.json`))
   .map((t) => { const [{ title, cast, language }] = JSON.parse(fs.readFileSync(`${dir}/${t.id}.json`, 'utf8')); return { ...t, head: { title, cast, language } }; });
 fs.writeFileSync(`${dir}/index.json`, `[\n${index.map((f) => JSON.stringify(f)).join(',\n')}\n]\n`);
 console.log(`${index.length} films in the library, ${failed} lines failed`);

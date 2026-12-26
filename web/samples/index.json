@@ -1,7 +1,8 @@
 [
 {"id":"docker","name":"Docker","topic":"Docker and containers","head":{"title":"The Grandsire's Promise","cast":["arjuna","bhishma"]}},
 {"id":"kubernetes","name":"Kubernetes","topic":"Kubernetes","head":{"title":"The Shouting Manager","cast":["subhadra","krishna"]}},
-{"id":"pki","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"]}},
+{"id":"pki","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"],"language":"en"}},
+{"id":"pki-ta","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"],"language":"ta"}},
 {"id":"llms","name":"LLMs","topic":"How large language models (LLMs) work","head":{"title":"The Next Word","cast":["krishna","arjuna","abhimanyu"]}},
 {"id":"quantization","name":"Quantization","topic":"Quantization of AI models","head":{"title":"The Compact Speech","cast":["shakuni","yudhishthira"]}},
 {"id":"rag","name":"RAG","topic":"RAG, retrieval-augmented generation","head":{"title":"The Five Queries","cast":["draupadi","krishna"]}},

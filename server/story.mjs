@@ -305,7 +305,7 @@ export async function* dialogue(topic, [head, ...beats], key, { signal } = {}) {
 
 // ---------- the viewer's language ----------
 // The way people in tech really talk: English words in English letters, inside the grammar of their own language.
-const inTongue = (beat, language, key, opt) => translate({ text: beat.text, language: LANGUAGES[language], gender: people[beat.who]?.gender }, key, opt);
+export const inTongue = (beat, language, key, opt) => translate({ text: beat.text, language: LANGUAGES[language], gender: people[beat.who]?.gender }, key, opt);
 
 // ---------- 4. pictures ----------
 const CATALOGUE = Object.entries(THINGS).map(([id, { about }]) => `${id}: ${about}`).join('\n');
