@@ -1,0 +1,3 @@
+# Cloudflare Pages: always ask whether a file has changed, so that nobody is left with an old version
+/*
+  Cache-Control: no-cache

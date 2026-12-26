@@ -315,7 +315,25 @@ async function screening(film, script, file) {
 }
 
 // ---------- the library ----------
+// Phones run out of memory drawing a whole film live. They play the ready-made ones as an ordinary video.
+const onPhone = () => matchMedia('(pointer: coarse)').matches;
+function playVideo(film) {
+  const box = document.createElement('dialog'), v = Object.assign(document.createElement('video'), { src: film.video, controls: true, playsInline: true, preload: 'auto' }), sorry = document.createElement('p'), close = Object.assign(document.createElement('button'), { className: 'go', textContent: 'Close' });
+  box.className = 'cinema';
+  box.setAttribute('aria-label', film.head.title);
+  sorry.hidden = true;
+  sorry.append(Object.assign(document.createElement('a'), { className: 'go', href: film.video, textContent: 'Play the video' })); // the phone then offers to view it
+  v.onerror = () => { v.hidden = true; sorry.hidden = false; };
+  close.onclick = () => box.close();
+  box.onclose = () => { v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); box.remove(); }; // gives the memory back
+  box.append(v, sorry, close);
+  document.body.append(box);
+  box.showModal();
+  v.play().catch(() => {}); // if the phone wants another tap, the play button is there
+}
+
 async function watch(film) {
+  if (film.video && onPhone()) return playVideo(film);
   freshAudio();
   const { script, sound } = await film.load();
   await screening(ready(script, sound), script, film.video);
@@ -338,4 +356,4 @@ await shelve();
 
 // ?play=name opens a film saved in samples/
 const wanted = new URLSearchParams(location.search).get('play')?.replace(/[^\w-]/g, '');
-if (wanted) await watch({ load: () => saved(wanted) });
+if (wanted) await watch((await house()).find((f) => f.id === wanted) || { load: () => saved(wanted) });

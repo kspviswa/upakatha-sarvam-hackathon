@@ -53,7 +53,7 @@ Two layers, and they never mix:
 | `web/story.js` | Done. `tell()`: any topic to a script, in four passes, reporting each piece of work |
 | `scripts/stories.mjs` | `npm run stories` writes a script for each of the ten topics to `tmp/stories/`. Or name your own topics |
 | `scripts/film.mjs` | `npm run film -- docker pki` takes scripts from `tmp/stories/`, records the voices, and puts the films in the library |
-| `scripts/videos.mjs` | `npm run videos` makes the MP4s of library films in `videos/`, which is not in the repo. They are uploaded to the GitHub release `films`, and the Download links point there. Run it after `npm run film`. A visitor's own film is made into an MP4 in their browser |
+| `scripts/videos.mjs` | `npm run videos` makes the MP4s of library films in `videos/`, which is not in the repo. They are uploaded to the GitHub release `films`, and the Download links point there. Run it after `npm run film`. Phones play library films from there as ordinary videos, because they run out of memory drawing them live. A visitor's own film is made into an MP4 in their browser |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
 | `web/sarvam.js` | Done: `decide` and `route` (Prism), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
