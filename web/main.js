@@ -63,7 +63,7 @@ language.onchange = () => { for (const s of document.querySelectorAll('.ticket .
 language.onchange(); // a browser may remember the last choice
 $('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(); if (!topic) $('#topic').focus(); else if (!own.value.trim()) own.focus(); else begin(topic, topic); };
 
-// The family portrait. Whoever you pick steps out of it into the spotlight, and everybody else turns to look.
+// The family portrait. Whoever you pick walks out of it to their own story, and whoever was there walks back.
 const PORTRAIT = [['bhishma', 11, 0], ['drona', 30.5, 0], ['yudhishthira', 48.5, 0], ['arjuna', 68, 0], ['shakuni', 89, 0], ['balarama', 20, 1], ['subhadra', 39, 1], ['krishna', 57.5, 1], ['abhimanyu', 75, 1], ['draupadi', 91, 1]];
 const portrait = PORTRAIT.map(([id, x, front]) => {
   const b = document.createElement('button'), w = (front ? 24 : 22.5) * (looks[id].size || 1);
@@ -73,22 +73,52 @@ const portrait = PORTRAIT.map(([id, x, front]) => {
   b.append(div, Object.assign(document.createElement('span'), { className: 'tag', textContent: looks[id].name }));
   $('.portrait').append(b);
   const one = { id, x, b, actor: new Actor(div, looks[id], 'neutral', x < 50 ? 1 : -1) };
-  b.onclick = () => { meet(one); $('.who').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  b.onclick = () => meet(one);
   return one;
 });
-const star = new Actor($('.spot div'), looks.krishna, 'explain', 0);
-function meet(one) {
-  star.cast(looks[one.id], 'explain');
+const star = new Actor($('.spot div'), looks.krishna, 'explain', 0), calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Walks a drawing from one place on the page to where it now stands, step by step.
+function stroll(el, from, seconds) {
+  el.getAnimations().forEach((a) => a.id === 'stroll' && a.cancel());
+  const to = el.getBoundingClientRect(), dx = from.x - to.x, dy = from.y - to.y, size = from.width / to.width, steps = 8;
+  const walk = el.animate(Array.from({ length: steps + 1 }, (_, i) => {
+    const k = i / steps, left = 1 - k * k * (3 - 2 * k), hop = i % 2 ? 1 : 0;
+    return { transformOrigin: '0 0', transform: `translate(${dx * left}px, ${dy * left - hop * 14}px) scale(${1 + (size - 1) * left}) rotate(${hop ? (i % 4 === 1 ? 3 : -3) : 0}deg)` };
+  }), { duration: seconds * 1000, easing: 'linear' });
+  walk.id = 'stroll';
+  return walk.finished.then(() => true, () => false); // false: somebody else was picked meanwhile
+}
+// Room for the longest story, so that the page never moves when somebody else is picked.
+function roomy() {
+  const box = $('.tells'), [name, ...rows] = box.children, now = [name, ...rows].map((e) => e.textContent);
+  box.style.minHeight = '';
+  const most = Math.max(...portrait.map(({ id }) => { name.textContent = looks[id].name; rows[0].textContent = people[id].is; rows[1].textContent = people[id].known; return box.offsetHeight; }));
+  [name, ...rows].forEach((e, i) => { e.textContent = now[i]; });
+  box.style.minHeight = `${most}px`;
+}
+let out; // who is out of the group now
+async function meet(one) {
+  if (one === out) return;
+  const back = out, spot = $('.spot div'), here = spot.getBoundingClientRect(), there = one.b.firstChild.getBoundingClientRect(), walks = back && !calm.matches;
+  out = one;
   for (const p of portrait) {
-    const me = p === one;
-    p.b.setAttribute('aria-pressed', me);
+    p.b.setAttribute('aria-pressed', p === one);
+    p.b.tabIndex = p === one ? -1 : 0;
     p.actor.turn = Math.sign(one.x - p.x) || 1;
     p.actor.pose('neutral', true);
   }
   $('.who h3').textContent = looks[one.id].name;
   document.querySelectorAll('.who p').forEach((e, i) => { e.textContent = i ? people[one.id].known : people[one.id].is; });
+  star.turn = walks ? Math.sign(here.x - there.x) || 1 : 0;
+  star.cast(looks[one.id], walks ? 'neutral' : 'explain');
+  if (!walks) return;
+  stroll(back.b.firstChild, here, 0.9);
+  if (await stroll(spot, there, 0.9)) { star.turn = 0; star.pose('explain', true); }
 }
 meet(portrait.find((p) => p.id === 'krishna'));
+roomy();
+document.fonts.ready.then(roomy);
+addEventListener('resize', roomy);
 
 // ---------- the key ----------
 // Always the visitor's own. It lives in this tab, and nowhere else.
