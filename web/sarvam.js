@@ -3,24 +3,24 @@
 //   write()      Sarvam 105B   -> stories, screenplays, dialogue and drawings (answer() streams a guru's reply)
 //   translate()  Mayura        -> one spoken line in Hindi, Tamil or Telugu
 //   speak()      text to speech -> one line of audio
-// Every call uses the key it is given. No key is ever read from this machine's settings here.
+// It runs in the visitor's browser, and calls Sarvam directly. Every call uses the key it is given:
+// there is no server in between, and no key of ours.
 
 export const sleep = (ms, signal) => new Promise((ok, no) => {
   const t = setTimeout(ok, ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); no(signal.reason); }, { once: true });
 });
 
-const BASE = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
-export const MODELS = {
-  route: process.env.SARVAM_ROUTE_MODEL || 'sarvam-prism',
-  // The conversations variant of sarvam-105b never spends time on reasoning.
-  chat: process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
-  think: process.env.SARVAM_THINK_MODEL || 'sarvam-105b',
-  translate: process.env.SARVAM_TRANSLATE_MODEL || 'mayura:v1',
-  // Sarvam's latest TTS model is used when its name is set. A key without access to it gets FLASH.
-  voice: process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash',
-};
 const FLASH = 'bulbul:v4-flash';
+// scripts/studio.mjs changes these for the scripts, from .env. In the browser they stay as they are.
+export const setup = { base: 'https://api.sarvam.ai', act: null }; // act(text, mood): markup for a voice model that can act
+export const MODELS = {
+  route: 'sarvam-prism',
+  chat: 'sarvam-105b-conversations', // never spends time on reasoning
+  think: 'sarvam-105b',
+  translate: 'mayura:v1',
+  voice: FLASH,
+};
 export const voiceKind = (model = MODELS.voice) => (model === FLASH ? 'flash' : 'latest');
 export const LANGUAGES = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN' };
 
@@ -31,12 +31,19 @@ export class SarvamError extends Error {
   }
 }
 
+// Stops when either of them does. Older browsers have no AbortSignal.any.
+function either(a, b) {
+  if (AbortSignal.any) return AbortSignal.any([a, b]);
+  const both = new AbortController();
+  for (const s of [a, b]) if (s.aborted) both.abort(s.reason); else s.addEventListener('abort', () => both.abort(s.reason), { once: true });
+  return both.signal;
+}
+
 async function call(path, body, key, { signal, timeout = 90_000 } = {}) {
   if (!key) throw new SarvamError(401, 'No Sarvam API key was given');
-  const limit = AbortSignal.timeout(timeout);
-  const stop = signal ? AbortSignal.any([signal, limit]) : limit;
+  const limit = AbortSignal.timeout(timeout), stop = signal ? either(signal, limit) : limit;
   for (let tries = 0; ; tries++) {
-    const res = await fetch(BASE + path, {
+    const res = await fetch(setup.base + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'api-subscription-key': key },
       body: JSON.stringify(body),
@@ -107,10 +114,12 @@ export function parseLine(raw) {
 }
 
 async function* sse(stream) {
-  const dec = new TextDecoder();
+  const dec = new TextDecoder(), reader = stream.getReader(); // Safari can't loop over a stream
   let buf = '';
-  for await (const chunk of stream) {
-    buf += dec.decode(chunk, { stream: true });
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buf += dec.decode(value, { stream: true });
     let cut;
     while ((cut = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, cut).trim();
@@ -130,18 +139,15 @@ const DELIVERY = {
   warning: [1.08, 1.2], angry: [1.2, 1.35], fear: [1.22, 0.95], whisper: [1, 0.65], sad: [0.96, 0.85],
 };
 
-// An optional local file can turn a mood into markup for expressive voice models.
-const local = await import('./local/voice-tags.mjs').catch(() => null);
-
 // Returns { audio, by }: the mp3, and which kind of voice model spoke ('latest' or 'flash').
 export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' }, key, opt) {
   const [pace, loudness] = DELIVERY[mood] || DELIVERY.neutral;
   const say = async (model) => {
-    const acts = voiceKind(model) === 'latest' && local; // it acts the mood, so it needs no help with loudness
+    const acts = voiceKind(model) === 'latest' && setup.act; // it acts the mood, so it needs no help with loudness
     const res = await call('/text-to-speech', {
-      model, text: acts ? local.tag(text, mood) : text, language_code: language, speaker: voice, pace, ...(!acts && { loudness }), output_audio_codec: 'mp3',
+      model, text: acts ? acts(text, mood) : text, language_code: language, speaker: voice, pace, ...(!acts && { loudness }), output_audio_codec: 'mp3',
     }, key, opt);
-    return { audio: Buffer.from((await res.json()).audios[0], 'base64'), by: voiceKind(model) };
+    return { audio: Uint8Array.from(atob((await res.json()).audios[0]), (c) => c.charCodeAt(0)), by: voiceKind(model) };
   };
   try { return await say(MODELS.voice); } catch (e) {
     if (e.status !== 422 || MODELS.voice === FLASH) throw e; // 422: this key has no access to the latest model

@@ -1,6 +1,6 @@
 // Builds the instructions sent to 105B.
-import { ANGLES } from '../web/casts/mahabharata/cast.js';
-import { MOODS } from '../web/engine/moods.js';
+import { ANGLES } from './casts/mahabharata/cast.js';
+import { MOODS } from './engine/moods.js';
 
 const NAMES = { 'en-IN': 'English', 'hi-IN': 'Hindi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu' };
 const LEVELS = {

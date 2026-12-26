@@ -50,15 +50,16 @@ Two layers, and they never mix:
 | `web/library.js`, `web/samples/` | Done. Posters, the ready-made films, and the visitor's own (IndexedDB) |
 | `web/engine/places/kitchen.js`, `camp.js`, `river.js` | Done. Kitchen, war camp, riverbank |
 | `web/main.js`, `making.js`, `theatre.js`, `titles.js`, `score.js` | Done. The whole way from the front page to the end of the film. `?play=name` shows a film saved in `web/samples/` |
-| `server/story.mjs` | Done. `tell()`: any topic to a script, in four passes, reporting each piece of work |
+| `web/story.js` | Done. `tell()`: any topic to a script, in four passes, reporting each piece of work |
 | `scripts/stories.mjs` | `npm run stories` writes a script for each of the ten topics to `tmp/stories/`. Or name your own topics |
 | `scripts/film.mjs` | `npm run film -- docker pki` takes scripts from `tmp/stories/`, records the voices, and puts the films in the library |
 | `scripts/videos.mjs` | `npm run videos` makes the MP4s of library films in `videos/`, which is not in the repo. They are uploaded to the GitHub release `films`, and the Download links point there. Run it after `npm run film`. A visitor's own film is made into an MP4 in their browser |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
-| `server/sarvam.mjs` | Done: `decide` and `route` (Prism), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
-| `server/index.mjs` | Serves the pages, `/api/film`, `/api/speak` and the questions |
-| `server/prompt.mjs` | Written for the old question-only design |
+| `web/sarvam.js` | Done: `decide` and `route` (Prism), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
+| `server/index.mjs` | `npm run dev`: shows `web/` on this computer, and nothing else |
+| `scripts/studio.mjs` | Settings from `.env`, for the scripts only |
+| `web/prompt.js` | Written for the old question-only design |
 | `web/popup.js` | **To build** |
 
 Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls), `npm run voices -- drona,shakuni ta`,
@@ -160,19 +161,15 @@ the interrupted line from its beginning, then carries on.
 - Answers are 2 to 4 short lines, in the existing `{"mood","text"}` format. Several questions in a row are fine.
 - Resume cuts off the answer at once.
 
-## Server
+## No server
 
-| Endpoint | In | Out |
-|---|---|---|
-| `POST /api/film` | `topic`, `about` (optional line about the user) | one JSON object per line: `ideas`, `draft`, `story`, `screenplay`, `line`, `script`, or `error` |
-| `POST /api/ready` | | `voice`: `latest` or `flash` |
-| `POST /api/route` | `question`, `exclude` (guru ids on stage) | `teacher` |
-| `POST /api/ask` | `teacher`, `question`, `soFar`, `about`, `language` | `{mood,text}` lines |
-| `POST /api/speak` | `who`, `text`, `mood`, `language` | mp3 |
+Everything runs in the browser, which calls Sarvam directly with the visitor's key: `tell()` in `web/story.js` writes the film,
+`speak()` in `web/sarvam.js` voices it. The pop-up will use `route()` and `answer()` the same way. Anything in `web/` is public, so the
+name of Sarvam's latest TTS model can't be there: visitors' films use Bulbul v4 Flash, and only the scripts use the latest.
 
-`server/prompt.mjs` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
+`web/prompt.js` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
-**A story takes four passes**, all in `server/story.mjs`, and Sarvam writes every word. Never hand-write or hand-fix a script:
+**A story takes four passes**, all in `web/story.js`, and Sarvam writes every word. Never hand-write or hand-fix a script:
 if a film is weak, fix the instructions.
 1. **Story** (`sarvam-105b`, which thinks first, about 25 seconds). It works out the teaching first: the problem, how it
    works, and the catch. Then it writes the scene line by line, in one of two shapes. **Straight:** two of them talk about the
@@ -224,7 +221,7 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 - Krishna is worshipped. He can be funny, but never the butt of the joke. No jokes about Draupadi's humiliation.
 - The engine must not know about any character. Anything specific goes in the cast pack. Other casts will follow.
 - No image files for characters. If a drawing looks wrong, fix `rig.js` or `looks.js`, then look at the pose sheet.
-- Visitors bring their own key, on the form: `sessionStorage`, sent as `x-sarvam-key`, never logged or stored. The server never uses a key of its own.
+- Visitors bring their own key, on the form: `sessionStorage`, sent to Sarvam and nowhere else.
 - The newest voice model is only ever called "Sarvam's latest TTS model". Its name goes in `SARVAM_TTS_MODEL` in `.env`, never in this repo.
 - The workflow screen and the credits name the model that did each job (`web/models.js`), and only those that really did.
 - Don't add fact-checking or caution to answers. This is a fun project, and 105B's answer is the answer.
@@ -236,9 +233,9 @@ New looks: **Balarama** has fair skin, blue clothes, one earring, a gold crown, 
 
 ## Where it will live
 
-A static site on Cloudflare, later. Sarvam accepts calls straight from the browser, so no server is needed. Until then:
-keep `story.mjs` and `sarvam.mjs` free of Node-only modules where possible, and keep the film deterministic
-(`render(t)`): that is what lets a film be saved as an MP4 in the browser. Sound for it comes from an `OfflineAudioContext`.
+A static site on Cloudflare Pages: no framework, no build command, output directory `web`. Keep everything in `web/` free of
+Node-only modules (a test checks this), and keep the film deterministic (`render(t)`): that is what lets a film be saved as an MP4
+in the browser. Sound for it comes from an `OfflineAudioContext`.
 
 ## Verified, and not
 
@@ -248,12 +245,12 @@ keep `story.mjs` and `sarvam.mjs` free of Node-only modules where possible, and 
 
 ## Build order
 
-1. **Real key.** `npm run check` passes. Fix `server/sarvam.mjs` if a real response differs from the mock.
+1. **Real key.** `npm run check` passes. Fix `web/sarvam.js` if a real response differs from the mock.
 2. **Voices.** `npm run voices`, listen, update `cast.js`. Include voices for Subhadra and Balarama.
 3. **Head turns and new faces**, then Subhadra and Balarama. Add turned views to the pose sheet.
 4. **Film from the sample file:** stage, walking, camera, pause and resume, with real voices.
    *Done when a saved script plays from title to end and feels like a scene.*
-5. **Written stories:** `/api/story`, and `npm run stories`, which writes scripts for ten topics to `tmp/stories/` as
+5. **Written stories:** `npm run stories`, which writes scripts for ten topics to `tmp/stories/` as
    readable text. Read them and fix the prompts before touching the interface. Done.
    Topics: why AI chats forget, one-time passwords, APIs, the cloud, encryption, caching, AI making things up,
    AI agents, how search finds things, why apps need updates.

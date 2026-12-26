@@ -1,5 +1,5 @@
 // Cast preview: a scripted scene, so the look and the guru switch can be judged before
-// any API call is wired up. The live app replaces SCENE with lines from the server.
+// any API call is wired up. The live app replaces SCENE with lines from Sarvam.
 import { Actor, CSS } from './engine/player.js';
 import { draw, POSES } from './engine/rig.js';
 import { hall } from './engine/hall.js';

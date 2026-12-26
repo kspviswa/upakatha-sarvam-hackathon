@@ -1,6 +1,7 @@
 // npm run voices -- drona,shakuni ta : one audition clip per character in tmp/voices/
 import fs from 'node:fs';
-import { speak, LANGUAGES } from '../server/sarvam.mjs';
+import './studio.mjs';
+import { speak, LANGUAGES } from '../web/sarvam.js';
 import { cast } from '../web/casts/mahabharata/cast.js';
 
 const LINES = {

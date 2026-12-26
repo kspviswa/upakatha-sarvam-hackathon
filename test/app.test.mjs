@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
 import { draw, POSES } from '../web/engine/rig.js';
 import { Reel } from '../web/engine/stage.js';
 import { repair } from '../web/engine/script.js';
@@ -20,12 +21,11 @@ const fake = http.createServer(async (req, res) => {
   res.end('data: [DONE]\n\n');
 });
 await new Promise((r) => fake.listen(0, r));
-process.env.SARVAM_BASE_URL = `http://localhost:${fake.address().port}`;
-process.env.SARVAM_API_KEY = 'server-secret';
-process.env.ALLOW_SERVER_KEY = '1'; process.env.SARVAM_TTS_MODEL = 'newest';
+const { setup, MODELS, route, answer, speak } = await import('../web/sarvam.js');
+const { buildPrompt } = await import('../web/prompt.js');
 const { server } = await import('../server/index.mjs');
+setup.base = `http://localhost:${fake.address().port}`;
 await new Promise((r) => server.listen(0, r));
-const post = (p, body, key = 'visitor') => fetch(`http://localhost:${server.address().port}/api/${p}`, { method: 'POST', headers: key ? { 'x-sarvam-key': key } : {}, body: JSON.stringify(body) });
 test.after(() => { fake.close(); server.close(); });
 
 // the same picture, whatever its clip shapes are called on the page
@@ -144,30 +144,32 @@ test('every mood has a pose and every angle has a teacher', () => {
   for (const a of Object.keys(ANGLES)) assert.ok(cast.looks[teacherFor(a)]);
 });
 test('route picks the guru for the chosen angle', async () => {
-  assert.equal((await (await post('route', { question: 'x' })).json()).teacher, 'shakuni');
+  assert.equal(teacherFor((await route('x', ANGLES, 'visitor')).angle), 'shakuni');
 });
-test('ask streams lines, and survives a badly formatted one', async () => {
-  const lines = (await (await post('ask', { teacher: 'shakuni', question: 'What is an OTP?', language: 'ta' })).text()).trim().split('\n').map(JSON.parse);
+test('answers arrive line by line, and survive a badly formatted one', async () => {
+  const lines = await Array.fromAsync(answer(buildPrompt({ cast, teacher: 'shakuni', seeker: 'abhimanyu', question: 'What is an OTP?', language: 'ta-IN' }), 'visitor'));
   assert.deepEqual(lines, [{ mood: 'sly', text: 'I will ring you.' }, { mood: 'explain', text: 'plain line' }, { mood: 'happy', text: 'See?' }]);
   assert.match(seen.at(-1).b.messages[0].content, /Shakuni[\s\S]*Tamil/);
 });
-test('speak returns audio in the right voice', async () => {
-  const r = await post('speak', { who: 'drona', text: 'Hi', language: 'te' });
-  assert.equal(await r.text(), 'mp3!');
-  assert.equal(r.headers.get('x-voice'), 'flash'); // no access to the latest model: Flash speaks instead
-  assert.equal((await post('speak', { who: 'drona', text: 'Hi', language: 'te' }, 'invited')).headers.get('x-voice'), 'latest');
-  assert.equal(seen.at(-1).b.speaker, cast.teachers.drona.voice);
-  assert.equal(seen.at(-1).b.language_code, 'te-IN');
-  await post('speak', { who: 'balarama', text: 'Hi', mood: 'angry' });
-  assert.equal(seen.at(-1).b.speaker, cast.others.balarama.voice);
+test('speak returns audio, and falls back to Flash without access to a newer model', async () => {
+  const say = (o, key = 'visitor') => speak({ text: 'Hi', voice: cast.teachers.drona.voice, language: 'te-IN', ...o }, key);
+  const loud = await say({ mood: 'angry' });
+  assert.equal(new TextDecoder().decode(loud.audio), 'mp3!');
+  assert.equal(loud.by, 'flash');
+  assert.deepEqual([seen.at(-1).b.speaker, seen.at(-1).b.language_code], [cast.teachers.drona.voice, 'te-IN']);
   assert.ok(seen.at(-1).b.loudness > 1 && seen.at(-1).b.pace > 1);
+  const usual = MODELS.voice;
+  MODELS.voice = 'newest';
+  assert.equal((await say({})).by, 'flash');
+  assert.equal((await say({}, 'invited')).by, 'latest');
+  MODELS.voice = usual;
 });
-test('the server key is never used for visitors, and errors pass through', async () => {
-  assert.equal((await post('route', { question: 'x' }, '')).status, 401);
-  assert.ok(seen.every((s) => s.key !== 'server-secret'));
-  assert.equal((await post('route', { question: 'x' }, 'bad')).status, 403);
-  assert.equal((await post('ask', { teacher: 'nobody' })).status, 400);
-  assert.equal((await post('constructor', {})).status, 404);
+test('only the key that was given is used, and errors pass through', async () => {
+  await assert.rejects(route('x', ANGLES, ''), { status: 401 });
+  await assert.rejects(route('x', ANGLES, 'bad'), { status: 403 });
+});
+test('what the browser loads needs no server', () => {
+  for (const f of ['main', 'story', 'sarvam', 'prompt', 'library', 'making', 'video']) assert.doesNotMatch(fs.readFileSync(new URL(`../web/${f}.js`, import.meta.url), 'utf8'), /\bprocess\.|\bBuffer\.|node:|['"`]\/api\//, f);
 });
 test('files outside web/ are not served', async () => {
   const base = `http://localhost:${server.address().port}`;

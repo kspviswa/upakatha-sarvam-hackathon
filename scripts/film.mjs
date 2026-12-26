@@ -6,8 +6,9 @@
 // --in=ta makes a second film from one already in the library, translated line by line: npm run film -- pki --in=ta
 // Without a name: every topic on the front page that has a script.
 import fs from 'node:fs';
-import { speak, LANGUAGES as CODES } from '../server/sarvam.mjs';
-import { inTongue, temper, heated } from '../server/story.mjs';
+import './studio.mjs';
+import { speak, LANGUAGES as CODES } from '../web/sarvam.js';
+import { inTongue, temper, heated } from '../web/story.js';
 import { voiceOf } from '../web/casts/mahabharata/cast.js';
 import { clipName } from '../web/engine/stage.js';
 import { TOPICS } from '../web/topics.js';

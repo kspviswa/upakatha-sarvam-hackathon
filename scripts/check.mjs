@@ -1,7 +1,8 @@
 // npm run check: one small call to each Sarvam product, with timings. Costs under a rupee on Flash.
 import fs from 'node:fs';
-import { route, answer, translate, speak, MODELS } from '../server/sarvam.mjs';
-import { buildPrompt } from '../server/prompt.mjs';
+import './studio.mjs';
+import { route, answer, translate, speak, MODELS } from '../web/sarvam.js';
+import { buildPrompt } from '../web/prompt.js';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
 
 const key = process.env.SARVAM_API_KEY;

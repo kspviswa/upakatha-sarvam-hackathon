@@ -1,7 +1,8 @@
 // npm run stories : writes a script for each of the ten topics to tmp/stories/, as readable text.
 // npm run stories -- "Encryption" "How does GPS work?"
 import fs from 'node:fs';
-import { tell } from '../server/story.mjs';
+import './studio.mjs';
+import { tell } from '../web/story.js';
 import { TOPICS } from '../web/topics.js';
 
 const topics = process.argv.length > 2 ? process.argv.slice(2) : TOPICS.map((t) => t.ask);

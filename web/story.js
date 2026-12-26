@@ -4,12 +4,12 @@
 //   3. dialogue    the narrator's opening, and every line as the writer wrote it
 //   4. pictures    which drawings appear in the sky while somebody explains, and on which word
 // Before that, Prism chooses how to tell it. After it, Mayura puts each line into the viewer's language.
-import { people } from '../web/casts/mahabharata/cast.js';
-import { MOODS } from '../web/engine/moods.js';
-import { repair, skies } from '../web/engine/script.js';
-import { THINGS } from '../web/engine/things.js';
-import { sketch } from '../web/engine/board.js';
-import { write, decide, translate, sleep, LANGUAGES } from './sarvam.mjs';
+import { people } from './casts/mahabharata/cast.js';
+import { MOODS } from './engine/moods.js';
+import { repair, skies } from './engine/script.js';
+import { THINGS } from './engine/things.js';
+import { sketch } from './engine/board.js';
+import { write, decide, translate, sleep, LANGUAGES } from './sarvam.js';
 
 const PLACES = { hall: 'the palace hall', kitchen: 'the palace kitchen', garden: 'the palace garden', camp: 'the army camp, among the tents', river: 'the steps by the river' }; // only places that are drawn
 const STORYTELLER = 'krishna';

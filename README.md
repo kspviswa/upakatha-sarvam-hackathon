@@ -37,9 +37,9 @@ Ten films in the library play without a key: a mix of English, Hindi, Tamil and 
 | **Sarvam Prism** | Decides how to tell the topic: as a tale with a villain, or as a straight talk |
 | **Sarvam 105B** | Writes the story, the screenplay and the dialogue, and chooses the drawings |
 | **Mayura** | Puts every line into Hindi, Tamil or Telugu, with technical words left in English |
-| **Text to speech** | Voices every line, with Sarvam's latest TTS model if the key has access to it, and Bulbul v4 Flash otherwise |
+| **Text to speech** | Voices every line: Bulbul v4 Flash for the films you make, and Sarvam's latest TTS model for the ten in the library |
 
-Every film's credits name the models that worked on it. All the calls live in [`server/sarvam.mjs`](server/sarvam.mjs).
+Every film's credits name the models that worked on it. All the calls live in [`web/sarvam.js`](web/sarvam.js), and the four passes that write a film in [`web/story.js`](web/story.js).
 
 ## How the animation works
 
@@ -51,12 +51,20 @@ A cast is a swappable pack (`web/casts/`). The engine doesn't know who the chara
 
 ## Your key
 
-Visitors bring their own Sarvam key. It stays in their browser tab, is sent with each request, and is never stored or logged.
-The server has no key of its own.
+Everything happens in your browser, which calls Sarvam directly. Your key goes to Sarvam and nowhere else, and is forgotten
+when you close the tab. There is no server behind the site.
+
+## Put it online
+
+The site is the `web/` folder, as it is: plain files, no build. On Cloudflare Pages choose no framework, leave the build command
+empty, and set the output directory to `web`.
 
 ## Licence
 
 [Creative Commons BY-NC 4.0](LICENSE), for everything in this repo: code, characters, stories and audio.
+
+The Mahabharata belongs to everyone. The characters as they are drawn here are original designs, devised with great care by
+Viswa Kumar.
 
 - **Personal and other non-commercial use:** free. Fork it, run it, change it. Just credit
   "Upakatha by Viswa Kumar / ByteBanyan" with a link to https://bytebanyan.com.

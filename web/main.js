@@ -7,6 +7,8 @@ import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
 import { Titles, TITLES_CSS } from './titles.js';
 import { credits, MARK, MODELS } from './models.js';
+import { tell } from './story.js';
+import { speak as say, voiceKind, LANGUAGES as CODES } from './sarvam.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
 import { keep, discard, mine, house, saved, poster, saving, starsOf } from './library.js';
@@ -66,7 +68,7 @@ $('#works .flow').innerHTML = [
   step(['Your topic', 'Anything in tech, in one of four languages']),
   step(['Story', 'Three drafts, and the best one is kept', `${MODELS.think}, ${MODELS.prism}`]),
   step(['Screenplay', 'Moods, camera shots and who looks at whom', `${MODELS.chat}, ${MODELS.prism}`]),
-  `<li class="both"><ol>${step(['Translation', 'For Hindi, Tamil and Telugu', MODELS.translate])}${NEXT}${step(['Voices', 'Every character has their own', MODELS.latest])}</ol><ol>${step(['Drawings', 'What appears in the cloud', MODELS.chat])}</ol></li>`,
+  `<li class="both"><ol>${step(['Translation', 'For Hindi, Tamil and Telugu', MODELS.translate])}${NEXT}${step(['Voices', 'Every character has their own', MODELS.flash])}</ol><ol>${step(['Drawings', 'What appears in the cloud', MODELS.chat])}</ol></li>`,
   step(['Film', 'Drawn, filmed and set to music', 'Your browser']),
 ].join(NEXT);
 const works = $('#works');
@@ -135,8 +137,6 @@ addEventListener('resize', roomy);
 const setKey = (key) => { own.value = key; if (key) sessionStorage.setItem('sarvam-key', key); else sessionStorage.removeItem('sarvam-key'); };
 own.value = sessionStorage.getItem('sarvam-key') || '';
 own.oninput = () => setKey(own.value.trim());
-const headers = () => { const k = sessionStorage.getItem('sarvam-key'); return { 'content-type': 'application/json', ...(k && { 'x-sarvam-key': k }) }; };
-const post = (path, body, signal) => fetch(`/api/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal });
 async function needKey() {
   if (own.value.trim()) { setKey(own.value.trim()); return true; }
   const box = $('#key'), field = $('input', box);
@@ -155,10 +155,10 @@ const TROUBLE = { 402: 'Your Sarvam account has run out of credits.', 401: 'Sarv
 async function begin(topic, name) {
   freshAudio(); // this tap is what lets us play sound later
   if (!(await needKey())) return;
-  const tongue = tongueNow(), { voice } = await post('ready', {}).then((r) => r.json()).catch(() => ({}));
+  const tongue = tongueNow();
   const stop = new AbortController(), { signal } = stop;
   scene('making');
-  const desk = new Making(making, { looks, people, topic: name, language: tongue, voices: [voice], onCancel: () => { stop.abort(); desk.close(); scene('home'); } });
+  const desk = new Making(making, { looks, people, topic: name, language: tongue, voices: [voiceKind()], onCancel: () => { stop.abort(); desk.close(); scene('home'); } });
   try { await make(desk, topic, tongue, signal); }
   catch (e) {
     if (signal.aborted) return;
@@ -179,17 +179,14 @@ async function make(desk, topic, tongue, signal) {
       recording.push(speak(beat, tongue, signal, (by) => { voices.add(by); desk.voicedBy([...voices]); }).then((data) => { if (data) { clips[beat.text] = data; desk.voice(n, beat, data, ++count, recording.total ?? '…'); } }).finally(() => { busy--; record(); }));
     }
   };
-  const res = await post('film', { topic, language: tongue }, signal);
-  if (!res.ok) throw Object.assign(new Error('film'), { status: res.status });
-  for await (const e of rows(res)) {
-    if (e.event === 'error') throw Object.assign(new Error(e.message), { status: e.status });
+  const on = (e) => {
+    if (signal.aborted) return;
     if (e.event === 'ideas' || e.event === 'draft' || e.event === 'story') desk[e.event](e);
     if (e.event === 'screenplay') { ({ open, billing } = e); recording.total = e.beats.filter((b) => ['say', 'tell', 'narrate'].includes(b.do)).length; desk.screenplay(e); desk.job('voices', 'Warming up'); }
     if (e.event === 'line') { desk.line(e); waiting.push(e); record(); }
     if (e.event === 'pictures') sketches = e;
-    if (e.event === 'script') script = e.script;
-  }
-  if (!script) throw new Error('no script');
+  };
+  ({ script } = await tell({ topic, language: tongue }, own.value.trim(), { on, signal }));
   const voiced = (async () => { while (busy || waiting.length) await wait(100); })();
   if (sketches) await desk.pictures(sketches);
   await desk.build(open);
@@ -210,22 +207,10 @@ async function make(desk, topic, tongue, signal) {
 
 async function speak(beat, tongue, signal, spoke) {
   for (let i = 0; i < 3 && !signal.aborted; i++) {
-    try { const r = await post('speak', { who: beat.who || 'narrator', text: beat.text, mood: beat.mood, language: tongue }, signal); if (r.ok) { const data = await r.arrayBuffer(); spoke(r.headers.get('x-voice')); return data; } } catch { /* try once more */ }
+    try { const { audio: data, by } = await say({ text: beat.text.slice(0, 500), mood: beat.mood, voice: voiceOf(beat.who || 'narrator'), language: CODES[tongue] }, own.value.trim(), { signal }); spoke(by); return data.buffer; } catch { /* try once more */ }
     await wait(600 * (i + 1));
   }
   return null; // the film mimes this line
-}
-
-async function* rows(res) {
-  const read = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let rest = '';
-  for (;;) {
-    const { value, done } = await read.read();
-    if (done) return;
-    const parts = (rest + value).split('\n');
-    rest = parts.pop();
-    for (const p of parts) if (p.trim()) yield JSON.parse(p);
-  }
 }
 
 function ready(script, sound) {
