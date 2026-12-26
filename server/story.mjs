@@ -210,7 +210,7 @@ And two or three times in the whole film, after a line that lands hard on somebo
 
 STEP: what the line does. In this order: trouble (what went wrong), try (the obvious fix, and why not), idea (the clever way), name (the one line that names the technology), match (what stands for what), doubt (the sharp question), catch (the honest answer), smile (the last line).
 
-MOOD: one of ${Object.keys(MOODS).join(', ')}. It follows from the line before and moves gently: curious, then confused, then sad; not happy, then angry. Use angry or fear only when the story has given a real reason. Two lines in a row rarely have the same mood.
+MOOD: one of ${Object.keys(MOODS).join(', ')}. Go by the words of the line itself, not by the story around it. People who know each other mostly talk plainly, so most lines are neutral, curious or explain. A strong mood (happy, angry, sad, fear, warning, whisper) is rare, and only for a line whose own words say that feeling.
 
 SHOT, which always shows the person speaking:
 - two: the two people talking. Most lines.
@@ -246,11 +246,33 @@ export function direct(plot, notes) {
 const faults = (notes, count) => Array.from({ length: count }, (_, i) => notes.some((o) => Number(o.n) === i + 1)).filter((ok) => !ok).length
   + STEPS.filter((s) => !notes.some((o) => o.step === s)).length + (notes[0]?.billing ? 0 : 3) + Math.abs(2 - notes.filter((o) => o.react).length);
 
+// Strong feelings are used sparingly. The director often hears one that is not in the words, so Prism
+// reads each such line again, and only the few it is sure about keep one. The rest are said plainly.
+const FEELINGS = {
+  plain: 'Calmly, the way people say most things: explaining, asking, answering, teasing',
+  happy: 'Openly delighted or laughing', angry: 'Truly angry', sad: 'Truly sad or sorry', fear: 'Truly frightened',
+};
+const STRONG = ['happy', 'angry', 'sad', 'fear', 'warning', 'whisper'], FEW = 3;
+const plainly = ({ text, step }) => (/\?\s*$/.test(text) ? 'curious' : ['name', 'match', 'catch', 'idea'].includes(step) ? 'explain' : 'neutral');
+// lines: [{ text, mood, step }]. Returns a mood for each.
+export async function temper(lines, key, opt) {
+  const sure = await Promise.all(lines.map(async ({ text, mood }, i) => {
+    if (!STRONG.includes(mood)) return null;
+    const r = await decide(`${i ? `Said just before: "${lines[i - 1].text}"\n` : ''}The line: "${text}"`, 'How would this person most naturally say the line? Judge only by its words.', FEELINGS, key, opt).catch(() => null);
+    return r && r.choice !== 'plain' && FEELINGS[r.choice] ? { mood: r.choice, k: r.probabilities?.[r.choice] ?? 0 } : null;
+  }));
+  const kept = sure.map((s, i) => ({ ...s, i })).filter((s) => s.k >= 0.6).sort((a, b) => b.k - a.k).slice(0, FEW);
+  return lines.map((l, i) => (STRONG.includes(l.mood) ? kept.find((s) => s.i === i)?.mood || plainly(l) : l.mood));
+}
+
 export async function screenplay(topic, plot, key, { signal } = {}) {
   const all = lines(plot), numbered = all.map((l, i) => `${i + 1}. ${l.do === 'tell' ? `Storyteller (${Name(l.who)}, from the sky, over drawings): ${l.draft}` : l.do === 'say' ? `${Name(l.who)}${people[l.to] ? ` to ${Name(l.to)}` : ''}: ${l.draft}` : `(${Name(l.who)} ${l.how})`}`).join('\n');
   const attempt = async () => objects(await write(screenplayPrompt(topic, plot, numbered), key, { max: 3500, temperature: 0.5, signal }));
   const tries = (await Promise.allSettled([attempt(), attempt(), attempt()])).filter((r) => r.value?.length).map((r) => r.value).sort((a, b) => faults(a, all.length) - faults(b, all.length));
-  return direct(plot, tries[0] || []);
+  const notes = tries[0] || [], spoken = notes.filter((o) => all[Number(o.n) - 1]?.draft);
+  const moods = await temper(spoken.map((o) => ({ text: all[Number(o.n) - 1].draft, mood: o.mood, step: o.step })), key, { signal });
+  spoken.forEach((o, i) => { o.mood = moods[i]; });
+  return direct(plot, notes);
 }
 
 // ---------- 3. dialogue ----------

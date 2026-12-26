@@ -1,4 +1,5 @@
 // main.js: the way in. Pick a topic, watch the film being made, take a seat, watch the film.
+import { Pen, spline, ellipse } from './engine/ink.js';
 import { Actor, CSS, audio, freshAudio } from './engine/player.js';
 import { draw } from './engine/rig.js';
 import { Film, FILM_CSS } from './engine/film.js';
@@ -6,7 +7,7 @@ import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
 import { Titles, TITLES_CSS } from './titles.js';
-import { credits, LANGUAGES, MARK } from './models.js';
+import { credits, MARK } from './models.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
 import { keep, discard, mine, house, saved, poster, saving } from './library.js';
@@ -25,43 +26,27 @@ const boxes = (busy = []) => { const free = ['bhishma', 'draupadi', 'shakuni', '
 const scene = (name) => { document.body.dataset.scene = name; $('#home').hidden = name !== 'home'; making.hidden = name !== 'making'; show.hidden = name !== 'show'; };
 
 // ---------- front of house ----------
-const playhouse = new Theatre($('#playhouse'), boxes(['krishna', 'subhadra', 'abhimanyu']));
-const players = [['krishna', -94, 1, 'explain'], ['subhadra', 1096, -1, 'delight']].map(([id, x, turn, pose]) => {
-  const div = document.createElement('div');
-  $('.players').append(div);
-  return { actor: new Actor(div, looks[id], pose, turn), div, x, size: looks[id].size || 1 };
-});
-function layFront() {
-  const front = $('.front'), W = front.clientWidth, tall = innerHeight * 0.92, small = W <= 640, unit = small ? W / 1090 : Math.min(1.1, W / 1300, tall / 1060);
-  const H = 1060 * unit + (small ? 346 : 0);
-  front.style.setProperty('--front', `${H}px`);
-  front.style.setProperty('--opening', `${1000 * unit}px`);
-  const x = W / 2, y = 196 * unit + 310 * unit;
-  front.style.setProperty('--bill', `${y + (228 - 310) * unit}px`);
-  playhouse.fit({ unit, x, y });
-  for (const p of players) {
-    const w = 300 * p.size * unit, h = (w * 560) / 420;
-    Object.assign(p.div.style, { width: `${w}px`, height: `${h}px`, left: `${x + (p.x - 500) * unit - w / 2}px`, top: `${y + (642 - 310) * unit - h * 0.985}px` });
-    p.div.hidden = small;
-  }
-}
-layFront();
-addEventListener('resize', layFront);
+const [left, right] = document.querySelectorAll('.players > div');
+new Actor(left, looks.krishna, 'explain', 1);
+new Actor(right, looks.subhadra, 'delight', -1);
+const lamp = new Pen(8, { wobble: 1, line: 4 });
+lamp.raw('<g class="flame">');
+lamp.blob(spline([[0, -62], [12, -34], [8, -14], [-8, -14], [-12, -34]], true, 6), '#F6A800', 2.6);
+lamp.flat(ellipse(0, -24, 4.5, 9), '#FFF1D2');
+lamp.raw('</g>');
+lamp.blob(spline([[-44, -14], [-44, -14], [44, -14], [44, -14], [26, 16], [-26, 16]], true, 6), '#B4692C', 4);
+$('.lamp').innerHTML = `${lamp}`;
 
-const PAPER = ['#F7B7CB', '#FBE07A', '#A9DDB4', '#A8D8EA', '#FBC48A'];
-TOPICS.forEach(({ name, ask, hook }, i) => {
-  const li = document.createElement('li');
-  li.innerHTML = '<button class="ticket"><span class="top"><strong></strong><span></span></span><span class="stub">Make this film</span></button>';
-  li.firstChild.style.setProperty('--paper', PAPER[(i + Math.floor(i / 5) * 2) % 5]);
-  $('strong', li).textContent = name;
-  $('.top span', li).textContent = hook;
-  li.firstChild.onclick = async () => { li.firstChild.classList.add('torn'); await wait(380); await begin(ask, name); li.firstChild.classList.remove('torn'); };
-  $('.tickets').append(li);
-});
-const language = $('#language'), own = $('#own-key');
-language.onchange = () => { for (const s of document.querySelectorAll('.ticket .stub')) s.textContent = language.value === 'en' ? 'Make this film' : `Make this film in ${LANGUAGES[language.value]}`; };
-language.onchange(); // a browser may remember the last choice
-$('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(); if (!topic) $('#topic').focus(); else if (!own.value.trim()) own.focus(); else begin(topic, topic); };
+for (const { name, hook } of TOPICS) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name, title: hook });
+  b.onclick = () => { $('#topic').value = name; mark(); };
+  $('.topics').append(b);
+}
+const mark = () => { for (const b of $('.topics').children) b.setAttribute('aria-pressed', b.textContent === $('#topic').value); };
+$('#topic').oninput = mark;
+mark();
+const own = $('#own-key'), tongueNow = () => $('[name=language]:checked').value;
+$('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(), known = TOPICS.find((t) => t.name === topic); if (topic) begin(known?.ask || topic, topic); };
 
 // The family portrait. Whoever you pick walks out of it to their own story, and whoever was there walks back.
 const PORTRAIT = [['bhishma', 11, 0], ['drona', 30.5, 0], ['yudhishthira', 48.5, 0], ['arjuna', 68, 0], ['shakuni', 89, 0], ['balarama', 20, 1], ['subhadra', 39, 1], ['krishna', 57.5, 1], ['abhimanyu', 75, 1], ['draupadi', 91, 1]];
@@ -145,7 +130,7 @@ const TROUBLE = { 402: 'Your Sarvam account has run out of credits.', 401: 'Sarv
 async function begin(topic, name) {
   freshAudio(); // this tap is what lets us play sound later
   if (!(await needKey())) return;
-  const tongue = language.value, { voice } = await post('ready', {}).then((r) => r.json()).catch(() => ({}));
+  const tongue = tongueNow(), { voice } = await post('ready', {}).then((r) => r.json()).catch(() => ({}));
   const stop = new AbortController(), { signal } = stop;
   scene('making');
   const desk = new Making(making, { looks, people, topic: name, language: tongue, voices: [voice], onCancel: () => { stop.abort(); desk.close(); scene('home'); } });
@@ -339,7 +324,6 @@ async function shelve() {
     $('.posters', box).replaceChildren(...films.map((f) => poster(f, { play: watch, save: fetchVideo, remove })));
   }
   $('.library').hidden = !any;
-  $('.bill .ready').hidden = !ours.length;
 }
 scene('home');
 await shelve();

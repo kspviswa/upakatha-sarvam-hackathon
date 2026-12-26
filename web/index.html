@@ -17,29 +17,39 @@
 <body data-scene="home">
 <main id="home">
   <section class="front">
-    <div id="playhouse"></div>
-    <div class="players" aria-hidden="true"></div>
     <div class="bill">
-      <h1 class="unseen">Upakatha</h1>
+      <h1>Upakatha</h1>
       <p>Name anything in tech. The family from the Mahabharata will act it out for you in a short film.</p>
-      <form id="ask">
-        <input id="topic" name="topic" maxlength="200" autocomplete="off" placeholder="What do you want to understand?" aria-label="What do you want to understand?">
-        <input id="own-key" type="password" autocomplete="off" spellcheck="false" placeholder="Your Sarvam API key" aria-label="Your Sarvam API key">
-        <select id="language" aria-label="Language of the film"><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="te">Telugu</option></select>
-        <button>Make the film</button>
-        <p class="note">Films are made with your key only. It stays in this browser tab. <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">Get a key</a></p>
-      </form>
-      <a class="ready" href="#library" hidden>Or watch one that’s ready</a>
+      <div class="doors"><a class="go" href="#make">Make a film</a><a class="go quiet" href="#library">Watch one</a></div>
     </div>
+    <div class="players" aria-hidden="true"><div></div><svg class="lamp" viewBox="-60 -80 120 110"></svg><div></div></div>
+  </section>
+  <section class="make" id="make">
+    <form id="ask">
+      <div class="what">
+        <h2><label for="topic">What do you want to understand?</label></h2>
+        <input id="topic" name="topic" maxlength="200" autocomplete="off" placeholder="Type any topic" required>
+        <p id="or">Or start with one of these</p>
+        <div class="topics" role="group" aria-labelledby="or"></div>
+      </div>
+      <div class="how">
+        <fieldset><legend>Language</legend><div class="tongues">
+          <label lang="en"><input type="radio" name="language" value="en" checked><span>English</span></label>
+          <label lang="hi"><input type="radio" name="language" value="hi"><span>हिन्दी</span></label>
+          <label lang="ta"><input type="radio" name="language" value="ta"><span>தமிழ்</span></label>
+          <label lang="te"><input type="radio" name="language" value="te"><span>తెలుగు</span></label>
+        </div></fieldset>
+        <label class="name" for="own-key">Your Sarvam API key</label>
+        <input id="own-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" required aria-describedby="key-note">
+        <p id="key-note">It stays in this browser tab. <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">Get a key</a></p>
+        <button class="go">Make the film</button>
+        <p>Takes about a minute.</p>
+      </div>
+    </form>
   </section>
   <section class="library" id="library" hidden>
     <div class="own" hidden><h2>Your films</h2><p>Kept in this browser. Download the ones you want to keep for good.</p><ul class="posters"></ul></div>
     <div class="house" hidden><h2>Now showing</h2><p>Ready to watch. No key needed.</p><ul class="posters"></ul></div>
-  </section>
-  <section class="booking">
-    <h2>Have one made for you</h2>
-    <p>Every film is written fresh, so no two are the same. It takes about a minute to make, and runs for about a minute and a half.</p>
-    <ul class="tickets"></ul>
   </section>
   <section class="family">
     <div class="about">
@@ -54,8 +64,8 @@
   <footer>
     <p class="built">Built for Sarvam Year End 2026 Hackathon. Thank you, Sarvam AI, for the hackathon credits.</p>
     <p>The stories are new. They are not episodes from the epic. Sarvam’s models write them, and all the voices are AI voices by Sarvam.</p>
-    <p>Made by <a href="https://bytebanyan.com">Viswa Kumar, ByteBanyan</a>. <a href="https://github.com/kspviswa/upakatha-sarvam-hackathon">See how it works</a></p>
-    <p class="legal">© 2026 ByteBanyan. Films, characters, stories and code are free to share and adapt for non-commercial use, with credit, under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="license noopener">CC BY-NC 4.0</a>.</p>
+    <p><a href="https://github.com/kspviswa/upakatha-sarvam-hackathon">See how it works</a></p>
+    <p class="legal">Copyright © 2026 Viswa Kumar / <a href="https://bytebanyan.com">ByteBanyan</a>. For commercial use, contact <a href="mailto:contact@bytebanyan.com">contact@bytebanyan.com</a>. Licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="license noopener">Creative Commons Attribution-NonCommercial 4.0 International</a>.</p>
   </footer>
 </main>
 <section id="making" hidden></section>
