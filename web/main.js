@@ -212,17 +212,19 @@ function ready(script, sound) {
 const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}, an AI voice` }));
 async function save(film, script, options) { download(await video(film, { stars: starsOf(script[0]), ...options }), script[0].title); }
 
+// The curtain is down while the film's sound is still loading.
 async function screening(film, script) {
   const [head] = script, stars = starsOf(head);
+  let loaded = false;
   scene('show');
   show.className = 'titles';
-  show.innerHTML = '<div class="house-holder" style="position:absolute;inset:0"></div><div class="controls"><button class="go main">Skip titles</button><button class="go leave">Leave</button></div>';
+  show.innerHTML = '<div class="house-holder" style="position:absolute;inset:0"></div><div class="controls"><button class="go main" hidden>Skip titles</button><button class="go leave">Leave</button></div>';
   const theatre = new Theatre($('.house-holder', show), boxes(head.cast)), [main, leave] = show.querySelectorAll('.controls button');
   theatre.screen.append(film.el, Object.assign(document.createElement('div'), { className: 'mark', textContent: MARK }));
   const lay = () => {
     const W = innerWidth, H = innerHeight, end = Math.min(W / 1000, H / 620), unit = Math.min(end * 0.58, H / 1200);
     theatre.fit({ unit, x: W / 2, y: H * 0.5 - 10 * unit, end, endX: W / 2, endY: H / 2 });
-    film.render(film.time);
+    if (loaded) film.render(film.time);
   };
   lay();
   addEventListener('resize', lay);
@@ -246,6 +248,8 @@ async function screening(film, script) {
     hold.remove();
     await Promise.race([audio().resume(), wait(1200)]);
   }
+  await film.ready;
+  loaded = true;
   if (gone) return;
   const c = audio();
   const run = async () => {
@@ -304,13 +308,7 @@ async function screening(film, script) {
 async function watch(film) {
   freshAudio();
   const { script, sound } = await film.load();
-  scene('making');
-  const desk = new Making(making, { looks, people, topic: film.name || film.topic, language: script[0].language, voices: script[0].voices, onCancel: () => { desk.close(); scene('home'); } });
-  const reel = ready(script, sound);
-  await reel.ready;
-  if (making.hidden) return;
-  desk.close();
-  await screening(reel, script);
+  await screening(ready(script, sound), script);
 }
 async function fetchVideo(film, options) {
   const { script, sound } = await film.load();
@@ -330,12 +328,4 @@ await shelve();
 
 // ?play=name opens a film saved in samples/
 const wanted = new URLSearchParams(location.search).get('play')?.replace(/[^\w-]/g, '');
-if (wanted) {
-  const { script, sound } = await saved(wanted), film = ready(script, sound);
-  scene('making');
-  const desk = new Making(making, { looks, people, topic: script[0].topic, onCancel: () => { desk.close(); scene('home'); } });
-  await film.ready;
-  await desk.ready(script[0].title);
-  desk.close();
-  screening(film, script);
-}
+if (wanted) await watch({ load: () => saved(wanted) });

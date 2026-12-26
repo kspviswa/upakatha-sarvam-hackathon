@@ -21,7 +21,7 @@ button { cursor: pointer; }
 
 /* the front page: a story told at night, by one lamp */
 html { scroll-behavior: smooth; }
-.front { position: relative; min-height: min(88vh, 780px); overflow: hidden; background: var(--night); display: grid; grid-template-rows: 1fr auto; }
+#home .front { position: relative; min-height: min(88vh, 780px); overflow: hidden; background: var(--night); display: grid; grid-template-rows: 1fr auto; }
 .bill { align-self: center; justify-self: center; text-align: center; padding: 56px 22px 30px; }
 .bill h1 { font: 400 clamp(58px, 12vw, 168px)/1 var(--show); color: var(--gold); }
 .bill p { max-width: 27em; margin: 18px auto 0; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.4; text-wrap: balance; }
