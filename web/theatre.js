@@ -81,7 +81,6 @@ function house(boxes) {
     p.blob(spline([[x - w, 388], [x - w, 388], [x + w, 388], [x + w, 388], [x + w * 0.5, 424], [x, 456], [x - w * 0.5, 424]], true, 9), MADDER, 5);
     lotus(p, x, 412, 24);
   });
-  p.raw(`<path class="shade" d="M-1100-900H2100V1700H-1100Z M0-20V640H1000V-20Z" fill="${PIT}" fill-rule="evenodd"/>`);
   return svg('house', [-1100, -900, 3200, 2600], p);
 }
 
@@ -155,17 +154,12 @@ function crowd(seed, y, size, colour) {
 
 const PARTS = [['cloth', 0.12], ['house', 0.4], ['apron', 1.1], ['back', 2.7], ['front', 4.4]]; // how far in front of the screen
 const FAR = 10; // how far away we sit
-// Phones and tablets have little memory, and Safari closes a page that uses too much. They get the same
-// playhouse without CSS filters, which need a full-size copy of every drawing, and it fades before it is close.
-const light = () => matchMedia('(pointer: coarse)').matches;
 
 export class Theatre {
   // boxes: two pairs of looks, the people in the royal boxes
   constructor(el, boxes) {
     this.el = el;
-    this.light = light();
     el.classList.add('theatre');
-    el.classList.toggle('light', this.light);
     el.innerHTML = `<div class="part screen"></div><div class="part cloth">${curtain(0)}${curtain(1)}${valance()}</div><div class="part house">${house(boxes)}</div><div class="part apron">${apron()}</div><div class="part back">${crowd(61, 792, 74, '#26123F')}</div><div class="part front">${crowd(77, 872, 104, PIT)}</div>`;
     this.screen = el.querySelector('.screen');
     this.parts = PARTS.map(([cls, near]) => ({ el: el.querySelector(`.${cls}`), near }));
@@ -179,15 +173,14 @@ export class Theatre {
   go(z) { // 0: in our seat. 1: inside the film
     this.z = z;
     const { unit, x, y, end, endX, endY } = this.view, d = FAR + ((FAR * unit) / end - FAR) * z, cx = x + (endX - x) * z, cy = y + (endY - y) * z;
-    const dark = this.light ? Math.min(1, z * 2.5) : z ** 4; // once it is fully dark, nothing but the film is drawn
     const put = (el, near) => {
-      const k = d - near > 0.35 && (near === 0 || dark < 1) ? (unit * (FAR - near)) / (d - near) : 0;
-      el.style.display = k ? '' : 'none';
+      const k = d - near > 0.35 ? (unit * (FAR - near)) / (d - near) : 0;
+      el.style.visibility = k ? '' : 'hidden';
       if (k) el.style.transform = `translate(${cx}px, ${cy}px) scale(${k}) translate(-500px, -310px)`;
     };
     put(this.screen, 0);
     for (const p of this.parts) put(p.el, p.near);
-    this.el.style.setProperty('--dark', dark);
+    this.el.style.setProperty('--dark', z ** 4);
   }
 
   dolly(to, seconds) {
@@ -217,12 +210,7 @@ export const THEATRE_CSS = `
 .theatre.dim .house>svg{filter:brightness(.45)}
 .theatre.dim .apron>svg{filter:brightness(.8)}
 .theatre.dim .back>svg,.theatre.dim .front>svg{filter:brightness(.55)}
-.theatre .shade{display:none}
-.theatre.light .part>svg{filter:none!important;transition:none}
-.theatre.light .part .curtain{transition:transform 3.4s cubic-bezier(.6,.02,.25,1)}
-.theatre.light.dim .shade{display:inline;opacity:.55}
 .theatre .flame{animation:flicker 1.7s ease-in-out infinite}
-.theatre.light .flame{animation:none}
 @keyframes flicker{30%{transform:scale(.94,1.08)}55%{transform:scale(1.05,.93)}80%{transform:scale(.97,1.04)}}
 @media (prefers-reduced-motion:reduce){.theatre .flame{animation:none}.theatre .curtain{transition:none}}
 `;
