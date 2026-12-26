@@ -34,10 +34,12 @@ export async function mine() {
 }
 // Their videos are files in a GitHub release, so that neither this site nor the repo has to carry them.
 const VIDEOS = 'https://github.com/kspviswa/upakatha-sarvam-hackathon/releases/download/films';
+// The same files on GitHub Pages (.github/workflows/videos.yml). A release calls every file a download, and an iPhone won't play those in a page.
+const PLAYABLE = 'https://kspviswa.github.io/upakatha-sarvam-hackathon';
 export async function house() {
   const r = await fetch('./samples/index.json').catch(() => null);
   const films = r?.ok ? await r.json() : [];
-  return films.map((f) => ({ ...f, video: `${VIDEOS}/upakatha-${f.id}.mp4`, load: () => saved(f.id) }));
+  return films.map((f) => ({ ...f, video: `${VIDEOS}/upakatha-${f.id}.mp4`, playable: `${PLAYABLE}/upakatha-${f.id}.mp4`, load: () => saved(f.id) }));
 }
 export async function saved(id) {
   const r = await fetch(`./samples/${id}.json`);

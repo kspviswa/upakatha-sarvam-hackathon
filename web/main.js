@@ -318,7 +318,7 @@ async function screening(film, script, file) {
 // Phones run out of memory drawing a whole film live. They play the ready-made ones as an ordinary video.
 const onPhone = () => matchMedia('(pointer: coarse)').matches;
 function playVideo(film) {
-  const box = document.createElement('dialog'), v = Object.assign(document.createElement('video'), { src: film.video, controls: true, playsInline: true, preload: 'auto' }), sorry = document.createElement('p'), close = Object.assign(document.createElement('button'), { className: 'go', textContent: 'Close' });
+  const box = document.createElement('dialog'), v = Object.assign(document.createElement('video'), { src: film.playable, controls: true, playsInline: true, preload: 'auto' }), sorry = document.createElement('p'), close = Object.assign(document.createElement('button'), { className: 'go', textContent: 'Close' });
   box.className = 'cinema';
   box.setAttribute('aria-label', film.head.title);
   sorry.hidden = true;
@@ -333,7 +333,7 @@ function playVideo(film) {
 }
 
 async function watch(film) {
-  if (film.video && onPhone()) return playVideo(film);
+  if (film.playable && onPhone()) return playVideo(film);
   freshAudio();
   const { script, sound } = await film.load();
   await screening(ready(script, sound), script, film.video);
