@@ -1,0 +1,29 @@
+# Puts the library's videos on GitHub Pages, straight from the "films" release, so that phones can play them in the page.
+# The release itself labels every file a download, and an iPhone won't play those. Run it again after changing the release.
+name: Videos
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/videos.yml]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: videos
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - run: gh release download films --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir site
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: echo '<!doctype html><meta http-equiv="refresh" content="0;url=https://upakatha.viswakumar.com/"><title>Upakatha</title>' > site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5
