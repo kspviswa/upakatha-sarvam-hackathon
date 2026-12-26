@@ -29,7 +29,9 @@ const INSIDE = /^((is|are|sits?|lives?|runs?|goes|stored|kept|packed)\s+)?(in|in
 
 // What the model says, "who does what to what", becomes things to draw, each on the word that names it.
 // show: [[id, "does what", id], [id, "is", sign], [id]]. names: what each thing is called.
-export function sketch(show, names, text) {
+export function sketch(show, given, text) {
+  // names as people write them. "Plain part" is no name at all
+  const names = Object.fromEntries(Object.entries(given || {}).map(([k, v]) => [k, String(v).replace(/_/g, ' ').trim()]).filter(([, v]) => !/^(a )?(plain )?(part|box)$/i.test(v)));
   const low = ` ${text.toLowerCase()} `, draw = [], put = new Set();
   // a part that has a name but no drawing of its own is a plain box
   // and a plain box without a name says nothing, so it stays out

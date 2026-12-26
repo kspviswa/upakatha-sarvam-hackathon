@@ -1,5 +1,5 @@
 [
-{"title":"The Blank List","place":"hall","open":["bhishma","drona"],"cast":["bhishma","drona"],"billing":{"bhishma":"The well-meaning uncle who trusts his apps","drona":"The nephew who reads the fine print"},"topic":"APIs","language":"te","made":["translate"],"voices":["latest"]},
+{"title":"The Blank List","place":"hall","open":["bhishma","drona"],"cast":["bhishma","drona"],"billing":{"bhishma":"The well-meaning uncle who trusts his apps","drona":"The nephew who reads the fine print"},"topic":"APIs","language":"te","made":["translate","feelings"],"voices":["latest"]},
 {"do":"narrate","text":"Bhishma, Drona ఇద్దరూ palace hall-లో నిలబడి ఉన్నారు. Invitation app-లో guest names blank-గా ఉన్నాయి.","en":"Bhishma and Drona are standing in the palace hall while the invitation app shows blank guest names."},
 {"mood":"neutral","step":"trouble","shot":"two","do":"say","who":"bhishma","to":"drona","reacts":"curious","text":"ఈ interface లేకుండా invitation app-లో names load అవ్వవు.","en":"The invitation app will not load names without this interface."},
 {"mood":"curious","step":"try","shot":"two","do":"say","who":"drona","to":"bhishma","reacts":"explain","text":"ముందు guest list-ని tap చేసి చూడండి. తర్వాత interface-ని tap చేయండి.","en":"Try tapping the guest list first, then the interface."},

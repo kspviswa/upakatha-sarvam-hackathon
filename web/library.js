@@ -32,16 +32,21 @@ export async function mine() {
   const films = await ask('readonly', (s) => s.getAll()).catch(() => []);
   return films.reverse().map((f) => ({ id: f.id, own: true, topic: f.topic, head: f.script[0], load: async () => ({ script: f.script, sound: async (beat) => f.clips[beat.text] }) }));
 }
+// Their videos are files in a GitHub release, so that neither this site nor the repo has to carry them.
+const VIDEOS = 'https://github.com/kspviswa/upakatha-sarvam-hackathon/releases/download/films';
 export async function house() {
   const r = await fetch('./samples/index.json').catch(() => null);
   const films = r?.ok ? await r.json() : [];
-  return films.map((f) => ({ ...f, load: () => saved(f.id) }));
+  return films.map((f) => ({ ...f, video: `${VIDEOS}/upakatha-${f.id}.mp4`, load: () => saved(f.id) }));
 }
 export async function saved(id) {
   const r = await fetch(`./samples/${id}.json`);
   if (!r.ok) throw new Error('There is no such film');
   return { script: await r.json(), sound: async (beat) => { const clip = await fetch(`./samples/${id}/${fileOf(beat)}`); return clip.ok ? clip.arrayBuffer() : null; } };
 }
+
+// the cast, as the titles and the video want them
+export const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}, an AI voice` }));
 
 // ---------- posters ----------
 const INKS = [['#A31621', '#C9303A'], ['#12807C', '#1A9A94'], ['#5B2A6E', '#7A3B90'], ['#C4761A', '#E9A21B'], ['#B23A6B', '#EC5A8D']];
@@ -69,7 +74,9 @@ export function poster(film, { play, save, remove }) {
   li.querySelector('.see').setAttribute('aria-label', `Play ${head.title}, a film about ${film.name || film.topic}, in ${LANGUAGES[tongue]}`);
   li.querySelector('.see').onclick = () => play(film);
   const get = li.querySelector('.get');
-  get.onclick = () => saving(get, (o) => save(film, o));
+  // the house's own films have their video ready, and a visitor's is made here, in the browser
+  if (film.video) get.replaceWith(Object.assign(document.createElement('a'), { className: 'get', href: film.video, textContent: 'Download' }));
+  else get.onclick = () => saving(get, (o) => save(film, o));
   if (remove) {
     const b = el('<button class="bin">Remove</button>');
     // the first tap asks, the second one does it

@@ -11,9 +11,9 @@ export const voiceBy = (voices) => [...new Set(voices?.length ? voices : ['flash
 export const MARK = '© 2026 ByteBanyan';
 
 // Everybody who really worked on this film. head: the first line of its script.
-// made: which of the optional helpers were used. voices: which voice models spoke.
+// made: which of the optional helpers were used. Prism has two jobs: prism (how to tell it) and feelings. voices: which voice models spoke.
 export const credits = ({ made = [], voices, language = 'en' }) => [
-  ...(made.includes('prism') ? [['Choosing how to tell it', MODELS.prism]] : []),
+  ...(made.includes('prism') || made.includes('feelings') ? [[[made.includes('prism') && 'Choosing how to tell it', made.includes('feelings') && 'Checking the feelings'].filter(Boolean).join(', ').replace(', C', ', c'), MODELS.prism]] : []),
   ['Story and dialogue', MODELS.think],
   ['Screenplay and drawings', MODELS.chat],
   ...(made.includes('translate') ? [[`Translation into ${LANGUAGES[language]}`, MODELS.translate]] : []),

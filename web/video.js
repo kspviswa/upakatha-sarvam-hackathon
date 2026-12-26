@@ -147,8 +147,9 @@ export async function video(film, { stars, signal, onProgress = () => {} }) {
   ]);
 }
 
+const fileName = (title) => `upakatha-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'film'}.mp4`;
 export function download(blob, name) {
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `upakatha-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'film'}.mp4` });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: fileName(name) });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }

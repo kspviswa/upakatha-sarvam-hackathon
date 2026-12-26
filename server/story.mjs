@@ -254,6 +254,7 @@ const FEELINGS = {
 };
 const STRONG = ['happy', 'angry', 'sad', 'fear', 'warning', 'whisper'], FEW = 3;
 const plainly = ({ text, step }) => (/\?\s*$/.test(text) ? 'curious' : ['name', 'match', 'catch', 'idea'].includes(step) ? 'explain' : 'neutral');
+export const heated = (lines) => lines.some((l) => STRONG.includes(l.mood)); // is there anything for Prism to check?
 // lines: [{ text, mood, step }]. Returns a mood for each.
 export async function temper(lines, key, opt) {
   const sure = await Promise.all(lines.map(async ({ text, mood }, i) => {
@@ -265,12 +266,14 @@ export async function temper(lines, key, opt) {
   return lines.map((l, i) => (STRONG.includes(l.mood) ? kept.find((s) => s.i === i)?.mood || plainly(l) : l.mood));
 }
 
-export async function screenplay(topic, plot, key, { signal } = {}) {
+export async function screenplay(topic, plot, key, { signal, made } = {}) {
   const all = lines(plot), numbered = all.map((l, i) => `${i + 1}. ${l.do === 'tell' ? `Storyteller (${Name(l.who)}, from the sky, over drawings): ${l.draft}` : l.do === 'say' ? `${Name(l.who)}${people[l.to] ? ` to ${Name(l.to)}` : ''}: ${l.draft}` : `(${Name(l.who)} ${l.how})`}`).join('\n');
   const attempt = async () => objects(await write(screenplayPrompt(topic, plot, numbered), key, { max: 3500, temperature: 0.5, signal }));
   const tries = (await Promise.allSettled([attempt(), attempt(), attempt()])).filter((r) => r.value?.length).map((r) => r.value).sort((a, b) => faults(a, all.length) - faults(b, all.length));
   const notes = tries[0] || [], spoken = notes.filter((o) => all[Number(o.n) - 1]?.draft);
-  const moods = await temper(spoken.map((o) => ({ text: all[Number(o.n) - 1].draft, mood: o.mood, step: o.step })), key, { signal });
+  const said = spoken.map((o) => ({ text: all[Number(o.n) - 1].draft, mood: o.mood, step: o.step }));
+  if (heated(said)) made?.add('feelings');
+  const moods = await temper(said, key, { signal });
   spoken.forEach((o, i) => { o.mood = moods[i]; });
   return direct(plot, notes);
 }
@@ -354,7 +357,7 @@ export async function pictures(topic, plot, play, key, { signal } = {}) {
 export async function tell({ topic, about, shape, language = 'en' }, key, { on = () => {}, signal } = {}) {
   const made = new Set();
   const plot = await story(topic, about, key, { signal, shape, on: (e) => { if (e.lead) made.add('prism'); on(e); } });
-  const play = await screenplay(topic, plot, key, { signal });
+  const play = await screenplay(topic, plot, key, { signal, made });
   const drawing = pictures(topic, plot, play, key, { signal }).catch(() => []);
   const [head, ...beats] = play;
   on({ event: 'screenplay', title: head.title, place: head.place, cast: head.cast, open: head.open, billing: head.billing, beats: beats.map((b) => ({ do: b.do, who: b.who, mood: b.mood, shot: b.shot })) });

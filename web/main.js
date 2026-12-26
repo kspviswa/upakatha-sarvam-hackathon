@@ -6,10 +6,10 @@ import { cast, people, voiceOf } from './casts/mahabharata/cast.js';
 import { Theatre, THEATRE_CSS } from './theatre.js';
 import { Making } from './making.js';
 import { Titles, TITLES_CSS } from './titles.js';
-import { credits, MARK } from './models.js';
+import { credits, MARK, MODELS } from './models.js';
 import { Band } from './score.js';
 import { TOPICS } from './topics.js';
-import { keep, discard, mine, house, saved, poster, saving } from './library.js';
+import { keep, discard, mine, house, saved, poster, saving, starsOf } from './library.js';
 import { video, download } from './video.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS + FILM_CSS + THEATRE_CSS + TITLES_CSS }));
@@ -59,6 +59,19 @@ $('#topic').oninput = mark;
 mark();
 const own = $('#own-key'), tongueNow = () => $('[name=language]:checked').value;
 $('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').value.trim(), known = TOPICS.find((t) => t.name === topic); if (topic) begin(known?.ask || topic, topic); };
+
+// How it works: the few steps from a topic to a film, and who does each. Two of them happen side by side.
+const step = ([title, does, by]) => `<li class="step"><h3>${title}</h3><p>${does}</p>${by ? `<small>${by}</small>` : ''}</li>`, NEXT = '<li class="next" aria-hidden="true"></li>';
+$('#works .flow').innerHTML = [
+  step(['Your topic', 'Anything in tech, in one of four languages']),
+  step(['Story', 'Three drafts, and the best one is kept', `${MODELS.think}, ${MODELS.prism}`]),
+  step(['Screenplay', 'Moods, camera shots and who looks at whom', `${MODELS.chat}, ${MODELS.prism}`]),
+  `<li class="both"><ol>${step(['Translation', 'For Hindi, Tamil and Telugu', MODELS.translate])}${NEXT}${step(['Voices', 'Every character has their own', MODELS.latest])}</ol><ol>${step(['Drawings', 'What appears in the cloud', MODELS.chat])}</ol></li>`,
+  step(['Film', 'Drawn, filmed and set to music', 'Your browser']),
+].join(NEXT);
+const works = $('#works');
+$('.how-link').onclick = () => works.showModal();
+works.onclick = (e) => { if (e.target === works) works.close(); }; // a tap outside closes it
 
 // The family portrait. Whoever you pick walks out of it to their own story, and whoever was there walks back.
 const PORTRAIT = [['bhishma', 11, 0], ['drona', 30.5, 0], ['yudhishthira', 48.5, 0], ['arjuna', 68, 0], ['shakuni', 89, 0], ['balarama', 20, 1], ['subhadra', 39, 1], ['krishna', 57.5, 1], ['abhimanyu', 75, 1], ['draupadi', 91, 1]];
@@ -221,11 +234,10 @@ function ready(script, sound) {
 }
 
 // ---------- the show ----------
-const starsOf = ({ cast: ids, billing }) => ids.map((id) => ({ id, credit: billing?.[id], voice: `${voiceOf(id).split('_')[0].replace(/^./, (c) => c.toUpperCase())}, an AI voice` }));
 async function save(film, script, options) { download(await video(film, { stars: starsOf(script[0]), ...options }), script[0].title); }
 
 // The curtain is down while the film's sound is still loading.
-async function screening(film, script) {
+async function screening(film, script, file) {
   const [head] = script, stars = starsOf(head);
   let loaded = false;
   scene('show');
@@ -309,7 +321,8 @@ async function screening(film, script) {
     after.innerHTML = '<button class="go">Watch it again</button><button class="go get">Download the video</button><button class="go">Pick another topic</button>';
     const [again, get, other] = after.children;
     again.onclick = () => { get.stop?.abort(); after.remove(); run(); };
-    get.onclick = () => saving(get, (o) => save(film, script, o));
+    if (file) get.replaceWith(Object.assign(document.createElement('a'), { className: 'go get', href: file, textContent: 'Download the video' }));
+    else get.onclick = () => saving(get, (o) => save(film, script, o));
     other.onclick = () => { get.stop?.abort(); out(); };
     show.append(after);
   };
@@ -320,7 +333,7 @@ async function screening(film, script) {
 async function watch(film) {
   freshAudio();
   const { script, sound } = await film.load();
-  await screening(ready(script, sound), script);
+  await screening(ready(script, sound), script, film.video);
 }
 async function fetchVideo(film, options) {
   const { script, sound } = await film.load();

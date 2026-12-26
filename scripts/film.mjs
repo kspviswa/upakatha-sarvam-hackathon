@@ -1,12 +1,13 @@
 // npm run film -- docker pki : puts films in the library, so that anybody can play them without a key.
 // Takes the script from tmp/stories/ (npm run stories writes them), saves it in web/samples/, and records
 // the voices. Lines already recorded are kept. Clips no longer in the script are listed.
-// --again records every line afresh, for example with a newer voice model.
+// --again takes the film as it is in the library, has Prism check its feelings, and records every line afresh,
+// for example with a newer voice model.
 // --in=ta makes a second film from one already in the library, translated line by line: npm run film -- pki --in=ta
 // Without a name: every topic on the front page that has a script.
 import fs from 'node:fs';
 import { speak, LANGUAGES as CODES } from '../server/sarvam.mjs';
-import { inTongue, temper } from '../server/story.mjs';
+import { inTongue, temper, heated } from '../server/story.mjs';
 import { voiceOf } from '../web/casts/mahabharata/cast.js';
 import { clipName } from '../web/engine/stage.js';
 import { TOPICS } from '../web/topics.js';
@@ -22,12 +23,21 @@ let failed = 0;
 const spoke = {}; // which voice models spoke in which film
 fs.mkdirSync(dir, { recursive: true });
 
+async function calm(script) {
+  const said = script.filter((b) => b.text && b.do !== 'narrate');
+  if (!heated(said)) return;
+  const moods = await temper(said, key);
+  said.forEach((b, i) => { b.mood = moods[i]; });
+  script.forEach((b, i) => { if (b.reacts) b.reacts = script[i + 1].mood; });
+  script[0].made = [...new Set([...(script[0].made || []), 'feelings'])];
+}
+
+if (again && !tongue) await Promise.all(films.filter((t) => fs.existsSync(`${dir}/${t.id}.json`)).map(async (t) => { const script = read(t.id); await calm(script); write(t.id, script); }));
 if (tongue) {
   films = films.map((t) => ({ ...t, first: t.id, id: `${t.id}-${tongue}` }));
   await Promise.all(films.filter((t) => again || !fs.existsSync(`${dir}/${t.id}.json`)).map(async (t) => {
-    const script = read(t.first), said = script.filter((b) => b.text && b.do !== 'narrate'), moods = await temper(said, key);
-    said.forEach((b, i) => { b.mood = moods[i]; });
-    script.forEach((b, i) => { if (b.reacts) b.reacts = script[i + 1].mood; });
+    const script = read(t.first);
+    await calm(script);
     await Promise.all(script.filter((b) => b.text).map(async (b) => { const text = await inTongue(b, tongue, key); b.en = b.text; b.text = text; }));
     script[0] = { ...script[0], language: tongue, made: [...new Set([...(script[0].made || []), 'translate'])], voices: [] };
     write(t.id, script);
@@ -35,7 +45,7 @@ if (tongue) {
 }
 
 const todo = films.flatMap((t) => {
-  if (!tongue && fs.existsSync(from(t))) {
+  if (!tongue && !(again && fs.existsSync(`${dir}/${t.id}.json`)) && fs.existsSync(from(t))) {
     const script = JSON.parse(fs.readFileSync(from(t), 'utf8'));
     skies(script);
     write(t.id, script);
@@ -46,6 +56,8 @@ const todo = films.flatMap((t) => {
   console.log(`${t.id}: ${lines.length} lines${extra.length ? `, not used any more: ${extra.join(' ')}` : ''}`);
   return lines.filter((l) => again || !fs.existsSync(l.file)).map((l) => ({ ...l, film: t.id }));
 });
+// a video made before this is out of date
+for (const id of new Set(todo.map((l) => l.film))) if (fs.existsSync(`videos/upakatha-${id}.mp4`)) { fs.rmSync(`videos/upakatha-${id}.mp4`); console.log(`${id}: its video is out of date and was removed. Make and upload it again: npm run videos`); }
 await Promise.all([0, 1, 2, 3].map(async () => {
   for (let l; (l = todo.shift());) {
     try { const { audio, by } = await speak({ ...l, language: CODES[tongue || 'en'] }, key); fs.writeFileSync(l.file, audio); (spoke[l.film] ??= new Set()).add(by); }

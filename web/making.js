@@ -17,7 +17,7 @@ const face = (look) => crop(draw(look), '110 20 200 200');
 
 // who does what, and which model it is
 const crew = (language, voices) => [
-  ['story', 'Story', `${MODELS.prism}, ${MODELS.think}`], ['screenplay', 'Screenplay', MODELS.chat], ['dialogue', 'Dialogue', MODELS.think],
+  ['story', 'Story', `${MODELS.prism}, ${MODELS.think}`], ['screenplay', 'Screenplay', `${MODELS.chat}, ${MODELS.prism}`], ['dialogue', 'Dialogue', MODELS.think],
   ...(language === 'en' ? [] : [['language', `In ${LANGUAGES[language]}`, MODELS.translate]]),
   ['pictures', 'Illustrations', MODELS.chat], ['scenes', 'Scenes', 'Your browser'], ['voices', 'Voices', voiceBy(voices)], ['camera', 'Camera', 'Your browser']];
 
