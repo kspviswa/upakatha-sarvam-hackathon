@@ -1,5 +1,4 @@
 // main.js: the way in. Pick a topic, watch the film being made, take a seat, watch the film.
-import { Pen, spline, ellipse } from './engine/ink.js';
 import { Actor, CSS, audio, freshAudio } from './engine/player.js';
 import { draw } from './engine/rig.js';
 import { Film, FILM_CSS } from './engine/film.js';
@@ -26,16 +25,29 @@ const boxes = (busy = []) => { const free = ['bhishma', 'draupadi', 'shakuni', '
 const scene = (name) => { document.body.dataset.scene = name; $('#home').hidden = name !== 'home'; making.hidden = name !== 'making'; show.hidden = name !== 'show'; };
 
 // ---------- front of house ----------
-const [left, right] = document.querySelectorAll('.players > div');
-new Actor(left, looks.krishna, 'explain', 1);
-new Actor(right, looks.subhadra, 'delight', -1);
-const lamp = new Pen(8, { wobble: 1, line: 4 });
-lamp.raw('<g class="flame">');
-lamp.blob(spline([[0, -62], [12, -34], [8, -14], [-8, -14], [-12, -34]], true, 6), '#F6A800', 2.6);
-lamp.flat(ellipse(0, -24, 4.5, 9), '#FFF1D2');
-lamp.raw('</g>');
-lamp.blob(spline([[-44, -14], [-44, -14], [44, -14], [44, -14], [26, 16], [-26, 16]], true, 6), '#B4692C', 4);
-$('.lamp').innerHTML = `${lamp}`;
+// The house lights are down, so that only the curtain and the stage are bright.
+const playhouse = new Theatre($('#playhouse'), boxes(['krishna', 'subhadra', 'abhimanyu']));
+playhouse.lights(false);
+const players = [['krishna', -94, 1, 'explain'], ['subhadra', 1096, -1, 'delight']].map(([id, x, turn, pose]) => {
+  const div = document.createElement('div');
+  $('.players').append(div);
+  return { actor: new Actor(div, looks[id], pose, turn), div, x, size: looks[id].size || 1 };
+});
+function layHero() {
+  const hero = $('.hero'), W = hero.clientWidth, small = W <= 640, unit = small ? W / 1010 : Math.min(1.2, W / 1300, (innerHeight * 0.94) / 900);
+  const x = W / 2, top = (small ? 170 : 150) * unit;
+  hero.style.setProperty('--hero', `${top + 750 * unit}px`);
+  hero.style.setProperty('--opening', `${(small ? 960 : 900) * unit}px`);
+  hero.style.setProperty('--bill', `${top + 250 * unit}px`);
+  playhouse.fit({ unit, x, y: top + 310 * unit });
+  for (const p of players) {
+    const w = 300 * p.size * unit, h = (w * 560) / 420;
+    Object.assign(p.div.style, { width: `${w}px`, height: `${h}px`, left: `${x + (p.x - 500) * unit - w / 2}px`, top: `${top + 642 * unit - h * 0.985}px` });
+    p.div.hidden = small;
+  }
+}
+layHero();
+addEventListener('resize', layHero);
 
 for (const { name, hook } of TOPICS) {
   const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name, title: hook });

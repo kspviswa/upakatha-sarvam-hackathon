@@ -20,7 +20,7 @@ Two layers, and they never mix:
 
 ## What the visitor sees
 
-1. **Front page** (`web/index.html`): one quiet screen with the title and two ways in. Below it the form (topic, language, key), the library, and the family. The painted playhouse is kept for the show.
+1. **Front page** (`web/index.html`): one quiet screen with the title and two ways in. Below it the form (topic, language, key), the library, and the family. The painted playhouse stands behind it with its lights down.
 2. **Backstage** (`web/making.js`): the film being made. Everything shown is real work as it arrives: three writers' ideas,
    the editor's choice, the shots, the lines, the illustrations, the recorded voices, the set, and a camera rehearsal. Never fake a step.
 3. **The theatre** (`web/theatre.js`): we sit in the audience. Three bells, the lights go down, the curtain opens, and the

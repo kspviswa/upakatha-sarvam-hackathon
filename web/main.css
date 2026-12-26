@@ -19,20 +19,18 @@ button { cursor: pointer; }
 .plain, dialog .plain { background: none; border-color: transparent; color: inherit; font-weight: 600; font-size: 17px; text-decoration: underline; text-underline-offset: .2em; padding-inline: 10px; }
 .plain:hover, dialog .plain:hover { background: none; text-decoration-thickness: 3px; }
 
-/* the front page: a story told at night, by one lamp */
+/* the front page: the theatre just before the show, with the house lights down */
 html { scroll-behavior: smooth; }
-#home .front { position: relative; min-height: min(88vh, 780px); overflow: hidden; background: var(--night); display: grid; grid-template-rows: 1fr auto; }
-.bill { align-self: center; justify-self: center; text-align: center; padding: 56px 22px 30px; }
-.bill h1 { font: 400 clamp(58px, 12vw, 168px)/1 var(--show); color: var(--gold); }
-.bill p { max-width: 27em; margin: 18px auto 0; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.4; text-wrap: balance; }
-.doors { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 30px; }
+.hero { position: relative; height: var(--hero, 88vh); overflow: hidden; background: var(--night); }
+#playhouse, .players { position: absolute; inset: 0; }
+.players { pointer-events: none; }
+.players > div { position: absolute; }
+.bill { position: absolute; left: 50%; top: var(--bill); transform: translateX(-50%); width: min(var(--opening), 100% - 40px); text-align: center; z-index: 2; }
+.bill p { max-width: 27em; margin: 0 auto; font-size: clamp(16px, 1.75vw, 24px); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.doors { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: clamp(16px, 2.2vw, 32px); }
 .doors .go { text-decoration: none; }
-.go.quiet { background: none; color: var(--rice); border-color: var(--rice); }
-.go.quiet:hover { background: rgba(255, 241, 210, .12); }
-.players { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: clamp(16px, 6vw, 90px); padding: 0 16px 12px; background: linear-gradient(#0000 calc(100% - 34px), var(--pit) 0); }
-.players > div { width: clamp(104px, 14vw, 190px); aspect-ratio: 420 / 540; }
-.players .lamp { width: clamp(62px, 7vw, 96px); overflow: visible; }
-.flame { transform-origin: 0 -14px; animation: flicker 2.2s ease-in-out infinite; }
+.go.quiet { background: var(--rice); }
+.go.quiet:hover { background: #FFF; }
 
 /* asking for a film */
 .make { background: var(--rice); color: var(--ink); padding: 72px clamp(18px, 5vw, 72px) 80px; }
