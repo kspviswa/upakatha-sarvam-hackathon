@@ -1,13 +1,12 @@
 [
 {"id":"docker","name":"Docker","topic":"Docker and containers","head":{"title":"The Grandsire's Promise","cast":["arjuna","bhishma"]}},
-{"id":"kubernetes","name":"Kubernetes","topic":"Kubernetes","head":{"title":"The Shouting Manager","cast":["subhadra","krishna"]}},
-{"id":"pki","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"],"language":"en"}},
+{"id":"kubernetes-hi","name":"Kubernetes","topic":"Kubernetes","head":{"title":"The Shouting Manager","cast":["subhadra","krishna"],"language":"hi"}},
 {"id":"pki-ta","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"],"language":"ta"}},
-{"id":"llms","name":"LLMs","topic":"How large language models (LLMs) work","head":{"title":"The Next Word","cast":["krishna","arjuna","abhimanyu"]}},
+{"id":"llms-te","name":"LLMs","topic":"How large language models (LLMs) work","head":{"title":"The Next Word","cast":["krishna","arjuna","abhimanyu"],"language":"te"}},
 {"id":"quantization","name":"Quantization","topic":"Quantization of AI models","head":{"title":"The Compact Speech","cast":["shakuni","yudhishthira"]}},
-{"id":"rag","name":"RAG","topic":"RAG, retrieval-augmented generation","head":{"title":"The Five Queries","cast":["draupadi","krishna"]}},
-{"id":"ai-agents","name":"AI agents","topic":"AI agents","head":{"title":"The Wrong Folder","cast":["krishna","drona"]}},
-{"id":"apis","name":"APIs","topic":"APIs","head":{"title":"The Blank List","cast":["bhishma","drona"]}},
+{"id":"rag-hi","name":"RAG","topic":"RAG, retrieval-augmented generation","head":{"title":"The Five Queries","cast":["draupadi","krishna"],"language":"hi"}},
+{"id":"ai-agents-ta","name":"AI agents","topic":"AI agents","head":{"title":"The Wrong Folder","cast":["krishna","drona"],"language":"ta"}},
+{"id":"apis-te","name":"APIs","topic":"APIs","head":{"title":"The Blank List","cast":["bhishma","drona"],"language":"te"}},
 {"id":"embeddings","name":"Embeddings","topic":"Vector embeddings and search by meaning","head":{"title":"Lift the Files","cast":["balarama","krishna"]}},
-{"id":"sign-in-with","name":"Sign in with…","topic":"OAuth, the “Sign in with Google” button","head":{"title":"The Google Token","cast":["balarama","subhadra"]}}
+{"id":"sign-in-with-hi","name":"Sign in with…","topic":"OAuth, the “Sign in with Google” button","head":{"title":"The Google Token","cast":["balarama","subhadra"],"language":"hi"}}
 ]

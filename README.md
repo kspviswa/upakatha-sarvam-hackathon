@@ -28,7 +28,7 @@ npm run check            # one small call to each Sarvam product
 npm test
 ```
 
-Eleven films in the library play without a key, one of them in Tamil.
+Ten films in the library play without a key: a mix of English, Hindi, Tamil and Telugu.
 
 ## How it uses Sarvam
 

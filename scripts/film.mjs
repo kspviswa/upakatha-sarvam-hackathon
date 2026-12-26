@@ -60,8 +60,9 @@ for (const [id, by] of Object.entries(spoke)) {
   write(id, script);
 }
 
-// what the front page shows
-const index = TOPICS.flatMap((t) => Object.keys(CODES).map((l) => ({ id: slug(t.name) + (l === 'en' ? '' : `-${l}`), name: t.name, topic: t.ask }))).filter((t) => fs.existsSync(`${dir}/${t.id}.json`))
+// what the front page shows: one film for each topic, in the language topics.js gives it
+const has = (id) => fs.existsSync(`${dir}/${id}.json`);
+const index = TOPICS.map((t) => { const id = slug(t.name), other = `${id}-${t.film}`; return { id: t.film !== 'en' && has(other) ? other : id, name: t.name, topic: t.ask }; }).filter((t) => has(t.id))
   .map((t) => { const [{ title, cast, language }] = JSON.parse(fs.readFileSync(`${dir}/${t.id}.json`, 'utf8')); return { ...t, head: { title, cast, language } }; });
 fs.writeFileSync(`${dir}/index.json`, `[\n${index.map((f) => JSON.stringify(f)).join(',\n')}\n]\n`);
 console.log(`${index.length} films in the library, ${failed} lines failed`);
