@@ -4,9 +4,11 @@
 import { hash } from './ink.js';
 import { poseFor } from './moods.js';
 import { Board } from './board.js';
+import { Props } from './props.js';
 import { Camera, wide, around, group, two, close, follow } from './camera.js';
 
 const SLOTS = [[], [500], [360, 640], [220, 500, 780], [140, 380, 620, 860]];
+const APART = [[], [240], [240, 760], [110, 270, 770], [100, 255, 745, 900]]; // with a bench for objects in the middle
 const TITLE = 2.8, MAX = 4, OFF = 175; // OFF: how far outside the picture people wait
 const HOLD = 1.3; // after a cut, seconds before the next one
 const RISE = 1, FALL = 0.85; // seconds to look up into the sky, and to come back down
@@ -23,9 +25,12 @@ const settle = (k) => 1 - (1 - k) ** 1.7; // arriving: slow down
 const leave = (k) => k ** 1.25; // going: pick up speed
 
 export class Reel {
-  constructor({ open = [], sizes = {} } = {}) {
+  constructor({ open = [], sizes = {}, set = [], bench = set.length > 0 } = {}) {
     this.t = TITLE;
     this.sizes = sizes;
+    this.bench = bench; // are there objects in this story?
+    this.props = new Props();
+    for (const o of set) this.props.act({ ...o, act: 'appear' }, -9);
     this.actors = {}; // id -> { moves: [{ t0, t1, a, b, gait }], looks: [{ t, pose, turn }] }
     this.cues = []; // spoken lines, in order
     this.camera = new Camera();
@@ -41,7 +46,7 @@ export class Reel {
     this.shoot('wide', { t: 0, aim: wide });
   }
 
-  slot(i, n = this.order.length) { return SLOTS[n][i]; }
+  slot(i, n = this.order.length) { return (this.bench ? APART : SLOTS)[n][i]; }
   x(id) { return this.actors[id].moves.at(-1).b; }
   last(id) { return this.actors[id].looks.at(-1); }
   towards(a, b) { return Math.sign(this.x(b) - this.x(a)) || 1; }
@@ -127,6 +132,18 @@ export class Reel {
     this.t = end + 0.35;
   }
 
+  // Objects do something, one after the other, and we look at them. Returns what happens when.
+  prop({ acts }) {
+    const start = this.t + 0.3, seen = [];
+    for (const a of acts) { const t = start + seen.length * 0.5, i = this.props.act(a, t); if (i) seen.push({ t, act: a.act, x: i.x }); }
+    if (!seen.length) return seen;
+    const at = seen.reduce((n, s) => n + s.x, 0) / seen.length;
+    this.shoot(`prop:${start}`, { t: this.t, cut: this.tight(), smooth: 0.9, aim: () => ({ cx: (at + 500) / 2, cy: 400, w: 600 }) });
+    this.heat = 0;
+    this.t = seen.at(-1).t + 1;
+    return seen;
+  }
+
   // Whoever speaks is always in the picture.
   film(beat, start, seconds, who, to) {
     const a = this.body(who, start), b = to && this.body(to, start), others = this.others(who);
@@ -163,7 +180,7 @@ export class Reel {
     }
     if (beat.do === 'react') return; // older scripts have silent faces: they are not played any more
     this.fall();
-    if (beat.do === 'enter' || beat.do === 'exit') return this[beat.do](beat);
+    if (beat.do === 'enter' || beat.do === 'exit' || beat.do === 'prop') return this[beat.do](beat);
     if (beat.do === 'narrate') { // slowly closing in on whoever the story is about
       const all = this.everyone();
       if (all.length) this.shoot('open', { t: this.t - 0.4, smooth: Math.max(4, seconds * 1.5), aim: () => group(all) });
@@ -210,6 +227,6 @@ export class Reel {
       for (const n of looks) if (n.t <= t) l = n;
       people.push({ id, ...s, pose: l.pose, turn: l.turn, since: t - l.t });
     }
-    return { people, cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: this.camera.view(t, still), lift: still ? Math.round(this.lift(t)) : this.lift(t) };
+    return { people, props: this.props.at(t, still), cue: this.cues.find((c) => t >= c.t0 && t < c.t1 + 0.12), view: this.camera.view(t, still), lift: still ? Math.round(this.lift(t)) : this.lift(t) };
   }
 }

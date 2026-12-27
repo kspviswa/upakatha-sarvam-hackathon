@@ -7,6 +7,7 @@ import { Reel } from './stage.js';
 import { FLOOR, WORLD, parallax } from './camera.js';
 import { thing } from './things.js';
 import { sky, glow, GLOW } from './sky.js';
+import { art, artOf, bench } from './props.js';
 import { hall } from './hall.js';
 import { garden } from './places/garden.js';
 import { kitchen } from './places/kitchen.js';
@@ -124,6 +125,8 @@ export class Film {
     this.layers = (PLACES[this.head.place] || hall).layers();
     this.world = make('world', el, this.layers.map((l) => l.svg).join(''));
     this.layers.forEach((l, i) => { l.el = this.world.children[i]; });
+    const objects = script.some((b) => b.do === 'prop') || this.head.set?.length > 0;
+    if (objects) { this.table = node(this.world, 'svg', { viewBox: '0 0 1000 620' }); node(this.table, 'g').innerHTML = bench(); this.stood = new Map(); }
     const { back, front } = sky();
     this.above = make('above', el, `${back}<svg class="drawing" viewBox="0 0 1000 620"></svg><svg class="halo" viewBox="${-GLOW} ${-GLOW} ${GLOW * 2} ${GLOW * 2}">${glow()}</svg><div class="corner"></div>${front}`);
     this.halo = this.above.querySelector('.halo');
@@ -136,7 +139,7 @@ export class Film {
     this.card.querySelector('p').textContent = this.head.topic || '';
     this.over = make('card end', el, '<h2>The end</h2>');
     this.puppets = {};
-    this.reel = new Reel({ open: this.head.open, sizes: Object.fromEntries(Object.values(looks).map((l) => [l.id, l.size || 1])) });
+    this.reel = new Reel({ open: this.head.open, set: this.head.set, bench: objects, sizes: Object.fromEntries(Object.values(looks).map((l) => [l.id, l.size || 1])) });
     this.render(0);
     this.ready = this.load();
   }
@@ -151,8 +154,9 @@ export class Film {
     const clips = this.beats.map((b) => (b.text ? this.clip(b) : null)), lastLine = this.beats.findLast((b) => b.text);
     for (const [i, beat] of this.beats.entries()) {
       const c = await clips[i], from = this.reel.t, skies = this.reel.skies.length;
-      this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
+      const did = this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
       if (this.reel.skies.length > skies) this.touches.push({ t: this.reel.skies.at(-1).t0, play: 'vision' });
+      if (beat.do === 'prop') for (const { t, act } of did) this.touches.push({ t, play: { break: 'smash', glow: 'shine' }[act] || 'knock' });
       if (beat.do === 'enter') this.touches.push({ t: from, play: 'enter' });
       if (beat.shot === 'idea' && !beat.sky) this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
     }
@@ -213,7 +217,8 @@ export class Film {
 
   // Draws one moment. Nothing here depends on what was drawn before.
   render(t) {
-    const { people, cue, view, lift } = this.reel.at(t, this.still);
+    const { people, props, cue, view, lift } = this.reel.at(t, this.still);
+    if (this.table) this.objects(props);
     const W = this.el.clientWidth || WORLD[0], k = W / view.w, H = (W * WORLD[1]) / WORLD[0];
     this.world.style.transform = `translate(${-(view.cx - view.w / 2) * k}px, ${(lift - 1) * (view.cy - view.h / 2) * k + lift * H * 1.04}px) scale(${k})`;
     this.look(t, lift, cue, W, H);
@@ -227,6 +232,19 @@ export class Film {
     this.card.style.visibility = t < 2.5 ? '' : 'hidden';
     this.over.style.opacity = Math.max(0, Math.min(1, out));
     this.over.style.visibility = out > 0 ? '' : 'hidden';
+  }
+
+  // The objects on the bench
+  objects(props) {
+    const seen = new Set(props.map((i) => i.key));
+    for (const i of props) {
+      if (!this.stood.has(i.key)) this.stood.set(i.key, { e: node(this.table, 'g') });
+      const g = this.stood.get(i.key), now = artOf(i);
+      if (g.art !== now) { g.art = now; g.e.innerHTML = art(i); }
+      g.e.style.opacity = i.o;
+      g.e.setAttribute('transform', `translate(${i.x.toFixed(2)} ${i.y.toFixed(2)}) rotate(${i.turn.toFixed(2)}) scale(${(i.s * i.wide).toFixed(4)} ${(i.s / i.wide).toFixed(4)})`);
+    }
+    for (const [key, g] of this.stood) if (!seen.has(key)) { g.e.remove(); this.stood.delete(key); }
   }
 
   // The cloud above: what is drawn in it, and whoever is explaining, in the corner.

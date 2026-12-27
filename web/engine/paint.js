@@ -4,6 +4,7 @@ import { draw } from './rig.js';
 import { WORLD, parallax } from './camera.js';
 import { thing } from './things.js';
 import { sky, glow, GLOW } from './sky.js';
+import { art, artOf, bench, AROUND as PROP } from './props.js';
 import { PLACES, above, halo, arrowHead, stand, wrap } from './film.js';
 
 const [W, H] = WORLD, INK = '#2B1A10', GOLD = '#F6A800', RICE = '#FFF1D2';
@@ -90,7 +91,8 @@ export class Painter {
 
   // t: seconds into the film
   async scene(t) {
-    const { c, film, k } = this, { people, cue, view, lift } = film.reel.at(t, film.still);
+    const { c, film, k } = this, { people, props, cue, view, lift } = film.reel.at(t, film.still);
+    const table = film.table && await this.get('bench', () => pixels(bench(), [300, 480, 400, 130], k * 1.7)), objects = await Promise.all(props.map((i) => this.get(`prop/${artOf(i)}`, () => pixels(art(i), PROP, k * 1.8))));
     const cast = await Promise.all(people.map((a) => this.actor(a, t, cue)));
     const seats = lift > 0 ? above(film.reel, t) : [], speakers = await Promise.all(seats.map((a) => this.actor(a, t, cue)));
     const lit = seats.find((s) => s.glows), light = lit && await this.get('halo', () => pixels(glow(), [-GLOW, -GLOW, GLOW * 2, GLOW * 2], k * 1.2));
@@ -104,6 +106,8 @@ export class Painter {
       c.translate(-(view.cx - view.w / 2) * z, (lift - 1) * (view.cy - view.h / 2) * z + lift * H * 1.04);
       c.scale(z, z);
       for (const l of this.layers) { c.save(); if (l.depth) this.move(parallax(l.depth, view)); c.drawImage(l.pic, -60, -60, 1120, 740); c.restore(); }
+      if (table) c.drawImage(table, 300, 480, 400, 130);
+      props.forEach((i, n) => { c.save(); c.globalAlpha = i.o; c.translate(i.x, i.y); c.rotate((i.turn * Math.PI) / 180); c.scale(i.s * i.wide, i.s / i.wide); c.drawImage(objects[n], ...PROP); c.restore(); });
       cast.forEach((f) => f());
       c.restore();
     }

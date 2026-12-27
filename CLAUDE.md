@@ -45,7 +45,8 @@ Two layers, and they never mix:
 | `web/engine/film.js`, `web/film.html` | Done for saved scripts: draws the reel, plays voices, pauses and resumes. Needs live scripts |
 | `web/engine/things.js` | Done. Everything that can appear in the cloud, drawn with `Pen`: containers, keys, servers, and a plain box for the rest |
 | `web/engine/board.js` | Done. `sketch()` turns "who does what to what" into drawings. `Board` places and times them. Pure |
-| `web/engine/sky.js` | Done. The cloud |
+| `web/engine/sky.js` | Done. The cloud, and the storyteller's golden light |
+| `web/engine/props.js` | Done. The story's own objects, on a bench between the people. Drawn so far: pot, fire, scroll, grain, chest. It knows no story: a new object is one entry in `PROPS` |
 | `web/engine/paint.js`, `web/video.js` | Done. The same film on a canvas, then an MP4, made entirely in the browser (WebCodecs, no dependencies) |
 | `web/library.js`, `web/samples/` | Done. Posters, the ready-made films, and the visitor's own (IndexedDB) |
 | `web/engine/places/kitchen.js`, `camp.js`, `river.js` | Done. Kitchen, war camp, riverbank |
@@ -88,6 +89,7 @@ after it arrives.
 - `step`: what the line does: trouble, try, idea, name, match, doubt, catch, smile.
 - `narrate`: one opening line. The characters get the last word, never the narrator.
 - `tell`: the Storyteller, Krishna, speaks to the viewer from the clouds. He need not be on stage. The cloud is for teaching only: in a film with a Storyteller, nobody else speaks up there, and nothing from the story is drawn there.
+- `prop`: objects on the bench do something: `{"do":"prop","acts":[{"id":"pot","kind":"pot","act":"appear","on":"fire"}]}`. Acts: appear, disappear (`into` a chest), open, close, break, glow. `set` in the first line: what is there from the start. The model says what happens; `props.js` decides where and how, and puts mistakes right.
 - `draw` and `sky`: what appears in the cloud during this line, and that the camera is up there. Worked out from what the model says.
 - `near` is worked out by `repair`: who somebody walks up to.
 

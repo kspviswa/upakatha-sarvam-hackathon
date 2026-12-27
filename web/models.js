@@ -1,6 +1,6 @@
 // models.js: which Sarvam model did which job. Shown while a film is being made, and in its credits.
 export const MODELS = {
-  prism: 'Sarvam Prism', think: 'Sarvam 105B', chat: 'Sarvam 105B Conversations', translate: 'Sarvam Mayura',
+  prism: 'Sarvam Prism', glm: 'GLM 5.3 Flash, on Sarvam Token Factory', think: 'Sarvam 105B', chat: 'Sarvam 105B Conversations', translate: 'Sarvam Mayura',
   latest: 'Sarvam’s latest TTS model', flash: 'Sarvam Bulbul v4 Flash',
 };
 export const LANGUAGES = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu' };
@@ -11,10 +11,10 @@ export const voiceBy = (voices) => [...new Set(voices?.length ? voices : ['flash
 export const MARK = '© 2026 ByteBanyan';
 
 // Everybody who really worked on this film. head: the first line of its script.
-// made: which of the optional helpers were used. Prism has two jobs: prism (how to tell it) and feelings. voices: which voice models spoke.
+// made: which of the optional helpers were used. Prism has two jobs: prism (how to tell it) and feelings. glm: it wrote the story. voices: which voice models spoke.
 export const credits = ({ made = [], voices, language = 'en' }) => [
   ...(made.includes('prism') || made.includes('feelings') ? [[[made.includes('prism') && 'Choosing how to tell it', made.includes('feelings') && 'Checking the feelings'].filter(Boolean).join(', ').replace(', C', ', c'), MODELS.prism]] : []),
-  ['Story and dialogue', MODELS.think],
+  ['Story and dialogue', made.includes('glm') ? MODELS.glm : MODELS.think],
   ['Screenplay and drawings', MODELS.chat],
   ...(made.includes('translate') ? [[`Translation into ${LANGUAGES[language]}`, MODELS.translate]] : []),
   ['Voices', voiceBy(voices)],

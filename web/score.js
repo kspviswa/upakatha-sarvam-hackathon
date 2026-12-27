@@ -237,6 +237,9 @@ export class Band {
 
   // Small touches inside the film.
   enter(t) { this.drum(t, 'na', 0.2); this.drum(t + 0.15, 'ti', 0.2); this.drum(t + 0.3, 'dha', 0.26); }
+  knock(t) { this.drum(t, 'ti', 0.2); this.pluck(t + 0.03, 0, 0.04); } // an object is put down, opened or closed
+  smash(t) { this.drum(t, 'ge', 0.32); this.crash(t, 0.03); }
+  shine(t) { [12, 16, 19].forEach((n, i) => this.bell(t + i * 0.09, 0.05, hz(n))); }
   gasp(t) { this.strings(t, [3, 8, 11], 0.9, 0.022); this.drum(t, 'ge', 0.22); }
   vision(t) { [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.bell(t + i * 0.11, 0.045, hz(n + 12))); this.strings(t + 0.2, [0, 7, 12], 3.4, 0.014, 0.9); }
   light(t, len) { this.bell(t, 0.05, 1176); this.strings(t, [0, 7, 12, 16], len + 1, 0.014, len * 0.4); }

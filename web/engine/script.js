@@ -5,6 +5,7 @@
 //   - One opening line from the narrator, one slow move in, and no silent moments: every beat moves or speaks.
 //   - A "tell" is the storyteller's voice from the sky, over pictures. They need not be on stage.
 import { MOODS } from './moods.js';
+import { tidy } from './props.js';
 
 const SHOTS = ['two', 'close', 'idea', 'wide'];
 const MAX_LINES = 19, MAX_ON_STAGE = 4;
@@ -14,8 +15,8 @@ const id = (v) => (typeof v === 'string' ? v.toLowerCase().trim().split(/\s+/)[0
 export function repair([head = {}, ...raw], known) {
   const ok = (v) => known.includes(id(v));
   const mood = (m) => (MOODS[id(m)] ? id(m) : 'neutral');
-  const beats = raw.filter((b) => b && b.do && (b.do === 'narrate' || b.do === 'tell' || ok(b.who))).map((b) => {
-    if (b.do === 'narrate') return { ...b };
+  const beats = raw.filter((b) => b && b.do && (b.do === 'narrate' || b.do === 'tell' || b.do === 'prop' || ok(b.who))).map((b) => {
+    if (b.do === 'narrate' || b.do === 'prop') return { ...b };
     if (b.do === 'tell') return { ...b, who: ok(b.who) ? id(b.who) : undefined, mood: mood(b.mood) };
     const c = { ...b, who: id(b.who), mood: mood(b.mood) };
     if (ok(b.to) && id(b.to) !== c.who) c.to = id(b.to); else delete c.to;
@@ -41,6 +42,7 @@ export function repair([head = {}, ...raw], known) {
   const speaks = (who, i) => beats.some((b, k) => k > i && b.do === 'say' && b.who === who);
   for (const [i, b] of beats.entries()) {
     if (b.do === 'narrate') { if (!out.length) out.push(b); continue; }
+    if (b.do === 'prop') { out.push(b); continue; }
     if (b.do === 'enter') { if (!here.has(b.who)) { here.add(b.who); out.push(b); } continue; }
     if (b.do === 'exit') { if (here.has(b.who) && here.size > 1 && !speaks(b.who, i)) { here.delete(b.who); out.push(b); } continue; }
     if (b.do === 'tell') { if (lines < MAX_LINES) { lines++; out.push(b); } continue; }
@@ -66,7 +68,9 @@ export function repair([head = {}, ...raw], known) {
   for (const b of says) if (b.shot === 'idea' && b !== light) b.shot = 'two';
   if (light) light.shot = 'idea';
   skies(out);
-  return [{ ...head, open, cast: [...new Set([...open, ...out.map((b) => b.who).filter(Boolean)])] }, ...out];
+  const set = tidy(head.set, out);
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].do === 'prop' && !out[i].acts.length) out.splice(i, 1);
+  return [{ ...head, ...(set.length && { set }), open, cast: [...new Set([...open, ...out.map((b) => b.who).filter(Boolean)])] }, ...out];
 }
 
 // Pictures appear in the sky. In a film with a storyteller the sky is theirs alone: they teach up there, and the

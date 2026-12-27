@@ -8,6 +8,7 @@ import { people } from './casts/mahabharata/cast.js';
 import { MOODS } from './engine/moods.js';
 import { repair, skies } from './engine/script.js';
 import { THINGS } from './engine/things.js';
+import { PROPS } from './engine/props.js';
 import { sketch } from './engine/board.js';
 import { write, decide, translate, sleep, LANGUAGES } from './sarvam.js';
 
@@ -138,9 +139,10 @@ function halves(text) {
 
 function lines(plot) {
   const out = [];
+  const object = new RegExp(`\\b(${Object.keys(PROPS).join('|')})s?\\b`, 'i');
   for (const raw of (plot.split(/^\W*LINES\W*:/m)[1] || '').replace(/^(\s*[([][^)\]\n]*[)\]])[ \t]*(?=\w)/gm, '$1\n').split('\n')) {
     const s = raw.replace(/\*/g, '').trim(), walk = s.match(/^[([]\s*(\w+)\b(.*?)[)\]]?$/);
-    if (walk) { if (people[walk[1].toLowerCase()]) out.push({ do: /leaves|walks out|exits|goes/.test(walk[2]) ? 'exit' : 'enter', who: walk[1].toLowerCase(), how: walk[2].trim() }); continue; }
+    if (walk) { if (people[walk[1].toLowerCase()]) out.push({ do: /leaves|walks out|exits|goes/.test(walk[2]) ? 'exit' : 'enter', who: walk[1].toLowerCase(), how: walk[2].trim() }); else if (object.test(s)) out.push({ do: 'prop', how: s.replace(/^[([]\s*|\s*[)\]]$/g, '') }); continue; }
     const m = s.match(/^\W*(?:\d+\W+)?(\w+)(?:\s+to\s+(\w+))?[^:]{0,30}:\s*(.+)$/), who = m?.[1].toLowerCase(), before = out.at(-1);
     if (!people[who] && who !== 'storyteller') continue;
     const text = m[3].replace(/\([^)]*\)/g, '').replace(/^["“\s]+|["”\s]+$/g, '');
@@ -195,17 +197,28 @@ export async function story(topic, about, key, { signal, on = () => {}, shape } 
 // ---------- 2. screenplay ----------
 const STEPS = ['trouble', 'try', 'idea', 'name', 'match', 'doubt', 'catch', 'smile'];
 
-const screenplayPrompt = (topic, plot, numbered) => [
+const screenplayPrompt = (topic, plot, numbered, rows = []) => [
   { role: 'system', content: `You are the director of a very short animated film that explains something in technology. The lines are written. For each one, say how it is spoken and filmed. Add nothing.
 
 Write one JSON object per line and nothing else. The first one:
 {"open":["ids of the one or two people who are there when the film starts"],"billing":{"subhadra":"who she is in this story, for the opening titles, 3 to 8 words"}}
-with a "billing" for every person in the film. It gives nothing away about how the story ends.
+with a "billing" for every person in the film, in words only: never write how many words it has. It gives nothing away about how the story ends.
 
 Then one for every numbered line, in order, leaving none out:
 {"n":1,"step":"STEP","mood":"MOOD","shot":"SHOT"}
 For a numbered entrance: {"n":4,"mood":"MOOD"}
+For a numbered row in square brackets, where objects do something: {"n":5,"objects":[{"id":"pot2","kind":"pot","act":"appear","on":"fire2"}]}
 Never write one for anything that is not a numbered line. Listeners listen.
+
+OBJECTS stand on a bench between the people. These exist, and no others:
+${Object.entries(PROPS).map(([id, p]) => `- ${id}: ${p.about}. Besides appear and disappear, it can ${p.can.join(', ')}.`).join('\n')}
+"id" names one object, and stays the same through the film. A second one of the same kind gets a 2.
+Each thing an object does is one entry, in the order it happens, and a row often needs several. How to write them:
+- It comes in: {"id":"ID","kind":"KIND","act":"appear"}. A pot over a fire also has "on":"the id of that fire", and the fire comes first.
+- It is ruined, burnt or spoilt: {"id":"ID","act":"break"}.
+- Things are inside a chest, or are packed: the chest appears, then {"id":"chest","act":"open"}, then for each thing that goes in {"id":"ID","act":"disappear","into":"chest"}. Only then can the chest close.
+- It is not needed any more, or it failed and they move on: {"id":"ID","act":"disappear"}, at the start of the next row.
+Before you begin, read all the lines and ask what is on the bench when the film starts. An object that people talk about, or pack, before any row brings it was there all along. Put it in the very first object: "set":[{"id":"ID","kind":"KIND"}].
 
 STEP: what the line does. In this order: trouble (what went wrong), try (the obvious fix, and why not), idea (the clever way), name (the one line that names the technology), match (what stands for what), doubt (the sharp question), catch (the honest answer), smile (the last line).
 
@@ -218,23 +231,24 @@ SHOT, which always shows the person speaking:
 - wide: everyone, for a line meant for the whole group.
 
 Ids are lowercase first names.` },
-  { role: 'user', content: `The topic: ${topic}\nTitle: ${part(plot, 'TITLE')}\nOpening: ${part(plot, 'OPENING')}\n\n${numbered}` },
+  { role: 'user', content: `The topic: ${topic}\nTitle: ${part(plot, 'TITLE')}\nOpening: ${part(plot, 'OPENING')}\n\n${numbered}${rows.length ? `\n\nThe rows in square brackets are ${rows.join(', ')}. Each of them gets {"n":NUMBER,"objects":[...]} with its own number and at least one entry. No other line has "objects".` : ''}` },
 ];
 
 const objects = (text) => text.split('\n').flatMap((raw) => { try { const o = JSON.parse(raw.trim().replace(/,$/, '')); return o && typeof o === 'object' ? [o] : []; } catch { return []; } });
 
 // Puts the director's notes on the writer's lines. Nothing the writer wrote is lost.
 export function direct(plot, notes) {
-  const all = lines(plot), [head = {}] = notes.filter((o) => o.open || o.billing), beats = [{ do: 'narrate', does: part(plot, 'OPENING') }];
+  const all = lines(plot), [head = {}] = notes.filter((o) => o.open || o.billing), beats = [{ do: 'narrate', [part(plot, 'ANSWER') ? 'draft' : 'does']: part(plot, 'OPENING') }];
   all.forEach((line, i) => {
     line.line = i; // so that pictures find their line again
-    const at = notes.findIndex((o) => Number(o.n) === i + 1), { step, mood, shot } = notes[at] || {};
+    const note = (n) => notes.find((o) => Number(o.n) === n + 1) || {}, { step, mood, shot } = note(i);
+    if (line.do === 'prop') { const acts = note(i).objects || (all[i + 1]?.do !== 'prop' && note(i + 1).objects); beats.push({ do: 'prop', acts }); return; } // the notes sometimes slip to the line after
     beats.push({ mood, ...(line.draft && { step: String(step || '').toLowerCase(), shot }), ...line });
   });
   const walkers = new Set(all.filter((l) => l.do === 'enter').map((l) => l.who));
   const open = [...new Set([...all.filter((l) => l.do === 'say').map((l) => l.who), ...[head.open].flat()])].filter((id) => people[id] && !walkers.has(id));
   const place = Object.keys(PLACES).find((id) => part(plot, 'PLACE').toLowerCase().includes(id)) || 'hall';
-  const play = repair([{ title: part(plot, 'TITLE').split('\n')[0].replace(/["“”*]/g, ''), place, open }, ...beats], Object.keys(people));
+  const play = repair([{ title: part(plot, 'TITLE').split('\n')[0].replace(/["“”*]/g, ''), place, open, set: head.set }, ...beats], Object.keys(people));
   // everybody gets a credit, even if the director forgot someone
   play[0].billing = Object.fromEntries(play[0].cast.map((id) => [id, String(head.billing?.[id] || (play.some((b) => b.do !== 'tell' && b.who === id) ? people[id].is.split(/[,.]/)[0] : 'who tells the story')).replace(/^./, (c) => c.toUpperCase())]));
   return play;
@@ -261,11 +275,12 @@ export async function temper(lines, key, opt) {
 }
 
 export async function screenplay(topic, plot, key, { signal, made } = {}) {
-  const all = lines(plot), numbered = all.map((l, i) => `${i + 1}. ${l.do === 'tell' ? `Storyteller (${Name(l.who)}, from the sky, over drawings): ${l.draft}` : l.do === 'say' ? `${Name(l.who)}${people[l.to] ? ` to ${Name(l.to)}` : ''}: ${l.draft}` : `(${Name(l.who)} ${l.how})`}`).join('\n');
-  const attempt = async () => objects(await write(screenplayPrompt(topic, plot, numbered), key, { max: 3500, temperature: 0.5, signal }));
-  // one call, and a second only if the first brings nothing. A line without notes is said plainly
+  const all = lines(plot), numbered = all.map((l, i) => `${i + 1}. ${l.do === 'tell' ? `Storyteller (${Name(l.who)}, from the sky, over drawings): ${l.draft}` : l.do === 'prop' ? `[${l.how}]` : l.do === 'say' ? `${Name(l.who)}${people[l.to] ? ` to ${Name(l.to)}` : ''}: ${l.draft}` : `(${Name(l.who)} ${l.how})`}`).join('\n');
+  const attempt = async () => objects(await write(screenplayPrompt(topic, plot, numbered, rows), key, { max: 3500, temperature: 0.5, signal }));
+  const rows = all.flatMap((l, i) => (l.do === 'prop' ? [i + 1] : [])), shown = (list) => rows.filter((n) => list.find((o) => Number(o.n) === n)?.objects?.length).length;
+  // one call, and a second only if the first brings nothing or forgets an object. A line without notes is said plainly
   let notes = await attempt().catch(() => []);
-  if (!notes.length && !signal?.aborted) notes = await attempt().catch(() => []);
+  if ((!notes.length || shown(notes) < rows.length) && !signal?.aborted) { const more = await attempt().catch(() => []); if (!notes.length || shown(more) > shown(notes)) notes = more; }
   const spoken = notes.filter((o) => all[Number(o.n) - 1]?.draft);
   const said = spoken.map((o) => ({ text: all[Number(o.n) - 1].draft, mood: o.mood, step: o.step }));
   if (heated(said)) made?.add('feelings');
@@ -329,11 +344,11 @@ Then one for each of the lines marked with *:
 - Only the parts from your first object. The same thing is always the same part.
 - The one who acts comes first. What is shown must be true for the real technology.
 - When a line says that something fails, show who breaks what, or a cross or a crash on it.` },
-  { role: 'user', content: `The topic: ${topic}\nHow it works: ${part(plot, 'HOW IT WORKS')}\nWhat it does not do: ${part(plot, 'CATCH')}\n\nTHE LINES\n${all.map((l, i) => (l.draft ? `${chosen.has(i) ? '*' : ' '} ${i + 1}. ${l.do === 'tell' ? 'Storyteller' : Name(l.who)}: ${l.draft}` : '')).filter(Boolean).join('\n')}` },
+  { role: 'user', content: `The topic: ${topic}\nHow it works: ${part(plot, 'HOW IT WORKS') || part(plot, 'ANSWER')}${part(plot, 'CATCH') && `\nWhat it does not do: ${part(plot, 'CATCH')}`}\n\nTHE LINES\n${all.map((l, i) => (l.draft ? `${chosen.has(i) ? '*' : ' '} ${i + 1}. ${l.do === 'tell' ? 'Storyteller' : Name(l.who)}: ${l.draft}` : '')).filter(Boolean).join('\n')}` },
 ];
 
 // Which lines get pictures: the storyteller's. In a film without one, those that say what the thing is and does.
-// Quick, and a little uneven: so three attempts are made at once, and the one that shows most wins.
+// One call, and a second only if the first brings nothing.
 export async function pictures(topic, plot, play, key, { signal } = {}) {
   const all = lines(plot), told = all.some((l) => l.do === 'tell'), facts = `${part(plot, 'HOW IT WORKS')} ${part(plot, 'CATCH')}`, steps = Object.fromEntries(play.filter((b) => b.line >= 0).map((b) => [b.line, b.step]));
   const chosen = new Set(all.flatMap((l, i) => (l.draft && (told ? l.do === 'tell' : i > 1 && i < all.length - 1 && !/\?$/.test(l.draft) && (['name', 'match', 'catch'].includes(steps[i]) || termsIn(l.draft, facts).length > 1)) ? [i] : [])));
@@ -342,17 +357,16 @@ export async function pictures(topic, plot, play, key, { signal } = {}) {
     const [{ parts: names = {} } = {}, ...rest] = objects(await write(picturesPrompt(topic, plot, all, chosen), key, { max: 3000, temperature: 0.4, signal })).sort((a, b) => !!b.parts - !!a.parts);
     return rest.map((o) => ({ line: Number(o.n) - 1, draw: sketch(o.show || [], names, all[Number(o.n) - 1]?.draft || '') })).filter((o) => chosen.has(o.line) && o.draw.length);
   };
-  const worth = (list) => { const acts = list.flatMap((o) => o.draw); return new Set(list.map((o) => o.line)).size * 3 + new Set(acts.filter((d) => d.op === 'arrow').map((d) => `${d.from}${d.to}`)).size * 2 + acts.filter((d) => d.inside || d.op === 'mark').length + acts.filter((d) => d.on).length * 0.5; };
-  const tries = (await Promise.allSettled([attempt(), attempt(), attempt()])).filter((r) => r.value?.length).map((r) => r.value);
-  return tries.sort((a, b) => worth(b) - worth(a))[0] || [];
+  const first = await attempt().catch(() => []);
+  return first.length || signal?.aborted ? first : attempt().catch(() => []);
 }
 
-// The whole thing. on(event) hears about every piece of work as it is finished:
+// The whole thing. plot: a story that is already written. on(event) hears about every piece of work as it is finished:
 //   ideas, draft, story, screenplay, then a line for every spoken line, then pictures, then script.
 // language: en, hi, ta or te. The story is thought out in English, and spoken in that language.
-export async function tell({ topic, about, shape, language = 'en' }, key, { on = () => {}, signal } = {}) {
+export async function tell({ topic, about, shape, language = 'en', plot: written }, key, { on = () => {}, signal } = {}) {
   const made = new Set();
-  const plot = await story(topic, about, key, { signal, shape, on: (e) => { if (e.lead) made.add('prism'); on(e); } });
+  const plot = written || await story(topic, about, key, { signal, shape, on: (e) => { if (e.lead) made.add('prism'); on(e); } });
   const play = await screenplay(topic, plot, key, { signal, made });
   const drawing = pictures(topic, plot, play, key, { signal }).catch(() => []);
   const [head, ...beats] = play;

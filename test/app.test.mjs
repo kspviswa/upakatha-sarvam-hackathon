@@ -6,6 +6,7 @@ import { draw, POSES } from '../web/engine/rig.js';
 import { Reel } from '../web/engine/stage.js';
 import { above } from '../web/engine/film.js';
 import { repair } from '../web/engine/script.js';
+import { PROPS, ACTS } from '../web/engine/props.js';
 import { MOODS, poseFor } from '../web/engine/moods.js';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
 
@@ -189,5 +190,44 @@ test('two people in the clouds look out on either side, facing each other, with 
     const seats = above(reel, (c.t0 + c.t1) / 2);
     assert.deepEqual(seats.map((s) => [s.id, s.turn]), [['abhimanyu', 1], ['bhishma', -1]]);
     assert.ok(seats[0].x < 500 && seats[1].x > 500 && seats[0].chin === seats[1].chin);
+  }
+});
+
+test('objects do only what they can, a chest opens first, and what is finished with makes room', () => {
+  const beats = repair([{ title: 'T', place: 'kitchen', open: ['arjuna', 'drona'], set: [{ id: 'pot', kind: 'pot' }, { id: 'fire', kind: 'fire' }, { id: 'grain', kind: 'grain' }] },
+    say('arjuna', 'drona'), { do: 'prop', acts: [{ id: 'scroll', kind: 'scroll', act: 'appear' }, { id: 'car', kind: 'car', act: 'appear' }] },
+    { do: 'prop', acts: [{ id: 'fire2', kind: 'fire', act: 'appear' }, { id: 'pot2', kind: 'pot', act: 'appear', on: 'fire2' }, { id: 'pot2', act: 'break' }] },
+    { do: 'prop', acts: [{ id: 'chest', kind: 'chest', act: 'appear' }, ...['pot', 'fire', 'grain'].map((id) => ({ id, act: 'disappear', into: 'chest' })), { id: 'chest', act: 'close' }, { id: 'chest', act: 'glow' }] }, { do: 'prop', acts: [{ id: 'nothing', act: 'break' }] }, say('drona', 'arjuna')], NAMES);
+  const rows = beats.filter((b) => b.do === 'prop').map((b) => b.acts.map((a) => `${a.act} ${a.id}`).join(', '));
+  assert.deepEqual(rows, ['appear scroll', 'disappear scroll, appear fire2, appear pot2, break pot2', 'disappear fire2, appear chest, open chest, disappear pot, disappear fire, disappear grain, close chest, glow chest']);
+  const reel = new Reel({ open: beats[0].open, set: beats[0].set });
+  for (const b of beats.slice(1)) reel.push(b, 1);
+  reel.finish();
+  assert.deepEqual(reel.props.at(0).map((i) => i.kind).sort(), ['fire', 'grain', 'pot']);
+  assert.deepEqual(reel.props.at(reel.end).map((i) => i.kind), ['chest']);
+  for (let t = 0; t < reel.end; t += 0.1) for (const i of reel.props.at(t)) assert.ok(Number.isFinite(i.x + i.y + i.s) && i.y > 250);
+});
+
+test('every file of the site can be read', async () => {
+  for (const f of ['story.js', 'score.js', 'models.js', 'engine/props.js', 'engine/film.js', 'engine/paint.js']) await import(`../web/${f}`);
+});
+
+test('any script with objects plays: 300 random ones, in every place, with one to four people', () => {
+  let n = 7;
+  const r = (k) => (n = (n * 48271) % 2147483647) % k, kinds = [...Object.keys(PROPS), 'car'];
+  for (let i = 0; i < 300; i++) {
+    const who = [...NAMES].sort(() => r(3) - 1).slice(0, 1 + r(4)), thing = () => { const kind = kinds[r(kinds.length)]; return { id: kind + (r(2) ? '2' : ''), kind, act: ACTS[r(ACTS.length)], on: r(3) ? undefined : 'fire', into: r(2) ? 'chest' : undefined }; };
+    const beats = Array.from({ length: 14 }, () => (r(2) ? { do: 'prop', acts: Array.from({ length: r(5) }, thing) } : r(5) ? say(who[r(who.length)], who[r(who.length)]) : { do: 'tell', who: 'krishna', text: 'One.' }));
+    const [head, ...rest] = repair([{ title: 'T', place: ['hall', 'garden', 'kitchen', 'camp', 'river'][i % 5], open: who.slice(0, 2), set: [thing(), thing()] }, say(who[0]), ...beats], NAMES);
+    const reel = new Reel({ open: head.open, set: head.set, bench: true });
+    for (const b of rest) reel.push(b, 1);
+    reel.finish();
+    for (let t = 0; t < reel.length; t += 0.25) {
+      const { props, view } = reel.at(t);
+      assert.ok(Number.isFinite(view.cx + view.cy + view.w));
+      for (const p of props) assert.ok(PROPS[p.kind] && Number.isFinite(p.x + p.y + p.s + p.turn));
+      const still = reel.props.items.filter((o) => o.t0 <= t && o.t1 > t && !o.under);
+      assert.equal(new Set(still.map((o) => o.x)).size, still.length, 'two objects in one spot');
+    }
   }
 });
