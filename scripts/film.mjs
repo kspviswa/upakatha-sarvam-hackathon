@@ -29,7 +29,6 @@ async function calm(script) {
   if (!heated(said)) return;
   const moods = await temper(said, key);
   said.forEach((b, i) => { b.mood = moods[i]; });
-  script.forEach((b, i) => { if (b.reacts) b.reacts = script[i + 1].mood; });
   script[0].made = [...new Set([...(script[0].made || []), 'feelings'])];
 }
 

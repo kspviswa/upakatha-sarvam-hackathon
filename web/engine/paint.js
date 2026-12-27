@@ -92,7 +92,7 @@ export class Painter {
   async scene(t) {
     const { c, film, k } = this, { people, cue, view, lift } = film.reel.at(t, film.still);
     const cast = await Promise.all(people.map((a) => this.actor(a, t, cue)));
-    const guide = lift > 0 ? above(film.reel, t, cue) : null, speaker = guide && await this.actor(guide, t, cue);
+    const speakers = lift > 0 ? await Promise.all(above(film.reel, t).map((a) => this.actor(a, t, cue))) : [];
     const board = lift > 0 ? film.reel.board.at(t) : null;
     const things = board && await Promise.all(board.things.map((i) => this.get(`thing/${i.kind}`, () => pixels(thing(i.kind), [-80, -80, 160, 160], k * 1.8))));
     c.setTransform(k, 0, 0, k, 0, 0);
@@ -112,7 +112,7 @@ export class Painter {
       c.drawImage(this.back, 0, 0, W, 700);
       board.arrows.forEach((a) => this.arrow(a));
       board.things.forEach((i, n) => this.thing(i, things[n]));
-      if (speaker) { c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); speaker(); c.restore(); }
+      c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); speakers.forEach((f) => f()); c.restore();
       c.drawImage(this.front, 0, 0, W, 700);
       c.restore();
     }
@@ -168,15 +168,15 @@ export class Painter {
   }
 
   bubble(cue, view, people) {
-    const { c } = this, e = 23, said = !!cue.who, up = cue.sky && said, name = said ? this.film.looks[cue.who].name : '';
+    const { c } = this, e = 23, said = !!cue.who, up = cue.sky && said, seats = up ? above(this.film.reel, cue.t0) : [], both = seats.length > 1, name = said ? this.film.looks[cue.who].name : '';
     c.font = `${said ? 600 : 'italic 500'} ${e}px ${FACE}`;
-    const list = rows(c, cue.text, (up ? 720 : 800) - e * 2.4), w = Math.max(...list.map((r) => c.measureText(r).width), 60) + e * 2.44, h = e * (1.36 + 1.28 * list.length + (said ? 0.97 : 0));
-    const x = (up ? 590 : 500) - w / 2, y = H - 22 - h;
+    const list = rows(c, cue.text, (both ? 600 : up ? 720 : 800) - e * 2.4), w = Math.max(...list.map((r) => c.measureText(r).width), 60) + e * 2.44, h = e * (1.36 + 1.28 * list.length + (said ? 0.97 : 0));
+    const x = (up && !both ? 590 : 500) - w / 2, y = H - 22 - h;
     c.beginPath(); c.roundRect(x + e * 0.11, y + e * 0.11, w - e * 0.22, h - e * 0.22, [e, e * 1.15, e * 0.95, e * 1.1]);
     c.fillStyle = said ? '#FFFDF6' : INK; c.strokeStyle = said ? INK : '#F2B01E'; c.lineWidth = e * 0.22; c.lineJoin = 'miter';
     c.fill(); c.stroke();
     if (said) { // the tail points at whoever is speaking
-      const who = people.find((a) => a.id === cue.who), at = up || !who ? x + e * 2.2 : Math.max(x + 34, Math.min(x + w - 34, ((who.x - view.cx + view.w / 2) * W) / view.w));
+      const who = people.find((a) => a.id === cue.who), at = up ? (seats[1]?.id === cue.who ? x + w - e * 2.2 : x + e * 2.2) : !who ? x + e * 2.2 : Math.max(x + 34, Math.min(x + w - 34, ((who.x - view.cx + view.w / 2) * W) / view.w));
       c.beginPath(); c.moveTo(at - e * 0.62, y + e * 0.2); c.lineTo(at, y - e * 0.42); c.lineTo(at + e * 0.62, y + e * 0.2); c.fill();
       c.beginPath(); c.moveTo(at - e * 0.6, y + e * 0.13); c.lineTo(at, y - e * 0.46); c.lineTo(at + e * 0.6, y + e * 0.13); c.stroke();
       this.words(name, x + w / 2, y + e * 1.3, { font: `800 ${e * 0.76}px ${FACE}`, fill: '#B5382A' });

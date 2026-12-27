@@ -9,9 +9,7 @@ import { Camera, wide, around, group, two, close, follow } from './camera.js';
 const SLOTS = [[], [500], [360, 640], [220, 500, 780], [140, 380, 620, 860]];
 const TITLE = 2.8, MAX = 4, OFF = 175; // OFF: how far outside the picture people wait
 const HOLD = 1.3; // after a cut, seconds before the next one
-const INNER = ['think', 'sad', 'angry', 'afraid']; // feelings that show on somebody who is only listening
 const RISE = 1, FALL = 0.85; // seconds to look up into the sky, and to come back down
-const REACT = 0.65; // how far into a line it starts to show on the listener's face
 
 // People don't answer at the same speed every time. Seconds of silence before a line, by mood.
 const PAUSE = { angry: 0.08, happy: 0.16, warning: 0.18, curious: 0.28, neutral: 0.28, explain: 0.34, sly: 0.36, fear: 0.36, whisper: 0.42, confused: 0.5, sad: 0.58 };
@@ -129,16 +127,6 @@ export class Reel {
     this.t = end + 0.35;
   }
 
-  // A silent moment on somebody's face.
-  react({ who, mood }) {
-    if (!this.order.includes(who)) return;
-    const { turn } = this.last(who), at = this.body(who, this.t), others = this.others(who);
-    this.look(who, this.t + 0.22, poseFor(mood), turn);
-    for (const id of this.order) if (id !== who && !INNER.includes(this.last(id).pose)) this.look(id, this.t, 'neutral', this.last(id).turn);
-    this.shoot(`close:${who}`, { t: this.t, cut: this.key !== `close:${who}`, smooth: 1.6, aim: () => close(at, others) });
-    this.t += 1.35;
-  }
-
   // Whoever speaks is always in the picture.
   film(beat, start, seconds, who, to) {
     const a = this.body(who, start), b = to && this.body(to, start), others = this.others(who);
@@ -173,8 +161,9 @@ export class Reel {
       this.board.push(beat, start, seconds);
       return this.cue(beat, start, seconds, { ...extra, sky: true, pose: poseFor(beat.mood) }, 0.14);
     }
+    if (beat.do === 'react') return; // older scripts have silent faces: they are not played any more
     this.fall();
-    if (beat.do === 'enter' || beat.do === 'exit' || beat.do === 'react') return this[beat.do](beat);
+    if (beat.do === 'enter' || beat.do === 'exit') return this[beat.do](beat);
     if (beat.do === 'narrate') { // slowly closing in on whoever the story is about
       const all = this.everyone();
       if (all.length) this.shoot('open', { t: this.t - 0.4, smooth: Math.max(4, seconds * 1.5), aim: () => group(all) });
@@ -191,12 +180,8 @@ export class Reel {
     this.look(who, start - 0.1, poseFor(beat.mood), turn);
     for (const id of this.order) {
       if (id === who) continue;
-      // They turn to listen. A big gesture is let go; a feeling stays on the face a little longer.
-      const turned = start + 0.08 + (hash(id) % 5) * 0.05, face = this.last(id).pose;
-      this.look(id, turned, INNER.includes(face) ? face : 'neutral', this.towards(id, who));
-      if (id !== to) this.look(id, turned + 1.1, 'neutral', this.towards(id, who));
-      else if (INNER.includes(poseFor(beat.reacts))) this.look(id, start + Math.max(0.4, seconds * REACT), poseFor(beat.reacts), this.towards(id, who));
-      else this.look(id, start + Math.min(1.2, seconds * REACT), 'neutral', this.towards(id, who));
+      // They turn to whoever speaks, and listen. A feeling shows only on the one who says it.
+      this.look(id, start + 0.08 + (hash(id) % 5) * 0.05, 'neutral', this.towards(id, who));
     }
     this.cue(beat, start, seconds, extra, 0.1);
     this.spoke[who] = this.t;

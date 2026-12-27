@@ -1,13 +1,13 @@
 // script.js: the rules of the stage. A model writes the screenplay and will sometimes break them,
 // so this puts a script right instead of failing. A film must always play.
-//   - Nobody speaks, is spoken to, or reacts before we have watched them walk in.
+//   - Nobody speaks or is spoken to before we have watched them walk in.
 //   - Nobody walks in twice, or leaves and then speaks.
-//   - One opening line from the narrator, one slow move in, a few silent reactions.
+//   - One opening line from the narrator, one slow move in, and no silent moments: every beat moves or speaks.
 //   - A "tell" is the storyteller's voice from the sky, over pictures. They need not be on stage.
 import { MOODS } from './moods.js';
 
 const SHOTS = ['two', 'close', 'idea', 'wide'];
-const MAX_LINES = 19, MAX_REACTS = 3, MAX_ON_STAGE = 4;
+const MAX_LINES = 19, MAX_ON_STAGE = 4;
 const id = (v) => (typeof v === 'string' ? v.toLowerCase().trim().split(/\s+/)[0] : undefined);
 
 // known: ids that can be drawn. Returns a clean copy: [head, ...beats].
@@ -31,7 +31,7 @@ export function repair([head = {}, ...raw], known) {
   if (!open.length) open = beats.filter((b) => b.do === 'say').slice(0, 1).map((b) => b.who);
 
   const out = [], here = new Set(open);
-  let lines = 0, reacts = 0;
+  let lines = 0;
   const bring = (who, i) => {
     if (!who || here.has(who)) return;
     const j = beats.findIndex((b, k) => k > i && b.do === 'enter' && b.who === who); // meant to come in later: now, then
@@ -43,10 +43,6 @@ export function repair([head = {}, ...raw], known) {
     if (b.do === 'narrate') { if (!out.length) out.push(b); continue; }
     if (b.do === 'enter') { if (!here.has(b.who)) { here.add(b.who); out.push(b); } continue; }
     if (b.do === 'exit') { if (here.has(b.who) && here.size > 1 && !speaks(b.who, i)) { here.delete(b.who); out.push(b); } continue; }
-    if (b.do === 'react') {
-      if (here.has(b.who) && out.at(-1)?.do === 'say' && out.at(-1).who !== b.who && reacts < MAX_REACTS) { reacts++; out.push(b); }
-      continue;
-    }
     if (b.do === 'tell') { if (lines < MAX_LINES) { lines++; out.push(b); } continue; }
     if (b.do !== 'say' || lines >= MAX_LINES) continue;
     bring(b.who, i);
@@ -56,15 +52,12 @@ export function repair([head = {}, ...raw], known) {
     out.push(b);
   }
 
-  // People walk up to whoever they are about to talk to, and what someone is about to say
-  // starts to show on their face while they are still listening.
+  // People walk up to whoever they are about to talk to.
   out.forEach((b, i) => {
-    const next = out[i + 1];
     if (b.do === 'enter') {
       const talk = out.slice(i + 1).find((n) => n.do === 'say' && (n.who === b.who || n.to === b.who));
       if (talk) b.near = talk.who === b.who ? talk.to : talk.who;
     }
-    if (b.do === 'say' && next?.do === 'say' && next.who === b.to) b.reacts = next.mood;
   });
 
   // One slow move in: on the line that says what the technology is.
@@ -76,9 +69,11 @@ export function repair([head = {}, ...raw], known) {
   return [{ ...head, open, cast: [...new Set([...open, ...out.map((b) => b.who).filter(Boolean)])] }, ...out];
 }
 
-// Pictures appear in the sky. One line without any, between two that have some, stays up there.
-// For one short line alone the camera doesn't go up at all.
+// Pictures appear in the sky. In a film with a storyteller the sky is theirs alone: they teach up there, and the
+// story stays on the ground. In a film without one, whoever explains goes up. Then one line without pictures,
+// between two that have some, stays up there, and for one short line alone the camera doesn't go up at all.
 export function skies(beats) {
+  if (beats.some((b) => b.do === 'tell')) { for (const b of beats) if (b.do === 'tell') b.sky = true; else { delete b.sky; delete b.draw; } return; }
   const up = beats.map((b) => b.do === 'tell' || (b.do === 'say' && b.draw?.length > 0));
   beats.forEach((b, i) => { if (up[i] && b.do === 'say' && !up[i - 1] && !up[i + 1] && !up[i - 2] && !up[i + 2] && b.text.split(' ').length < 14) { up[i] = false; delete b.draw; } });
   beats.forEach((b, i) => { if (up[i] || (b.do === 'say' && up[i - 1] && up[i + 1])) b.sky = true; else delete b.sky; });

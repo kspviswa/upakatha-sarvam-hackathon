@@ -1,6 +1,6 @@
 // Any topic becomes a film script in four passes, all written by Sarvam 105B:
 //   1. story       somebody has the very problem this technology was invented for, and solves it the same way
-//   2. screenplay  the story as a film: how each line is felt and filmed, who reacts, who gets which credit
+//   2. screenplay  the story as a film: how each line is spoken and filmed, who gets which credit
 //   3. dialogue    the narrator's opening, and every line as the writer wrote it
 //   4. pictures    which drawings appear in the sky while somebody explains, and on which word
 // Before that, Prism chooses how to tell it. After it, Mayura puts each line into the viewer's language.
@@ -196,25 +196,24 @@ export async function story(topic, about, key, { signal, on = () => {}, shape } 
 const STEPS = ['trouble', 'try', 'idea', 'name', 'match', 'doubt', 'catch', 'smile'];
 
 const screenplayPrompt = (topic, plot, numbered) => [
-  { role: 'system', content: `You are the director of a very short animated film, a warm family comedy that explains a topic in technology. The lines are written. You decide how every one of them is felt, acted and filmed. Play it as a real scene between people who know each other too well: hurt, pride, hurry, mischief, guilt, curiosity. The feeling builds, turns, and ends warm.
+  { role: 'system', content: `You are the director of a very short animated film that explains something in technology. The lines are written. For each one, say how it is spoken and filmed. Add nothing.
 
 Write one JSON object per line and nothing else. The first one:
-{"open":["ids of the one or two people who are there when the film starts"],"parts":{"subhadra":"what this person wants, how they feel about the others, and what they do not realise"},"billing":{"subhadra":"who she is in this story, as a funny credit for the opening titles, 3 to 8 words"}}
-with "parts" and "billing" for every person in the film. A credit gives nothing away about how the story ends.
+{"open":["ids of the one or two people who are there when the film starts"],"billing":{"subhadra":"who she is in this story, for the opening titles, 3 to 8 words"}}
+with a "billing" for every person in the film. It gives nothing away about how the story ends.
 
 Then one for every numbered line, in order, leaving none out:
-{"n":1,"step":"STEP","mood":"MOOD","shot":"SHOT","feels":"what is going on inside them at this moment, and how it leaks out"}
+{"n":1,"step":"STEP","mood":"MOOD","shot":"SHOT"}
 For a numbered entrance: {"n":4,"mood":"MOOD"}
-And two or three times in the whole film, after a line that lands hard on somebody who is listening, their silent face:
-{"react":"id","mood":"MOOD"}
+Never write one for anything that is not a numbered line. Listeners listen.
 
 STEP: what the line does. In this order: trouble (what went wrong), try (the obvious fix, and why not), idea (the clever way), name (the one line that names the technology), match (what stands for what), doubt (the sharp question), catch (the honest answer), smile (the last line).
 
-MOOD: one of ${Object.keys(MOODS).join(', ')}. Go by the words of the line itself, not by the story around it. People who know each other mostly talk plainly, so most lines are neutral, curious or explain. A strong mood (happy, angry, sad, fear, warning, whisper) is rare, and only for a line whose own words say that feeling.
+MOOD: one of ${Object.keys(MOODS).join(', ')}. Start from neutral. Use explain when they explain, and curious when they ask. Use any other mood only if the words themselves show it, and a stranger reading this line alone would name the same feeling. If in doubt, neutral. A film with no strong mood is fine.
 
 SHOT, which always shows the person speaking:
 - two: the two people talking. Most lines.
-- close: the speaker alone, when what they feel matters more than what they say. Two or three in a film.
+- close: the speaker alone, for a line that matters more than the others. At most two in a film.
 - idea: a slow move in on the speaker. Only on the "name" line.
 - wide: everyone, for a line meant for the whole group.
 
@@ -226,25 +225,20 @@ const objects = (text) => text.split('\n').flatMap((raw) => { try { const o = JS
 
 // Puts the director's notes on the writer's lines. Nothing the writer wrote is lost.
 export function direct(plot, notes) {
-  const all = lines(plot), [head = {}] = notes.filter((o) => o.open || o.parts || o.billing), beats = [{ do: 'narrate', does: part(plot, 'OPENING') }];
+  const all = lines(plot), [head = {}] = notes.filter((o) => o.open || o.billing), beats = [{ do: 'narrate', does: part(plot, 'OPENING') }];
   all.forEach((line, i) => {
     line.line = i; // so that pictures find their line again
-    const at = notes.findIndex((o) => Number(o.n) === i + 1), { n, step, mood, shot, feels } = notes[at] || {};
-    beats.push({ mood, ...(line.draft && { step: String(step || '').toLowerCase(), shot, feels }), ...line });
-    for (let j = at + 1; at >= 0 && notes[j]?.react; j++) beats.push({ do: 'react', who: notes[j].react, to: line.who, mood: notes[j].mood });
+    const at = notes.findIndex((o) => Number(o.n) === i + 1), { step, mood, shot } = notes[at] || {};
+    beats.push({ mood, ...(line.draft && { step: String(step || '').toLowerCase(), shot }), ...line });
   });
   const walkers = new Set(all.filter((l) => l.do === 'enter').map((l) => l.who));
   const open = [...new Set([...all.filter((l) => l.do === 'say').map((l) => l.who), ...[head.open].flat()])].filter((id) => people[id] && !walkers.has(id));
   const place = Object.keys(PLACES).find((id) => part(plot, 'PLACE').toLowerCase().includes(id)) || 'hall';
-  const play = repair([{ title: part(plot, 'TITLE').split('\n')[0].replace(/["“”*]/g, ''), place, open, parts: head.parts }, ...beats], Object.keys(people));
+  const play = repair([{ title: part(plot, 'TITLE').split('\n')[0].replace(/["“”*]/g, ''), place, open }, ...beats], Object.keys(people));
   // everybody gets a credit, even if the director forgot someone
   play[0].billing = Object.fromEntries(play[0].cast.map((id) => [id, String(head.billing?.[id] || (play.some((b) => b.do !== 'tell' && b.who === id) ? people[id].is.split(/[,.]/)[0] : 'who tells the story')).replace(/^./, (c) => c.toUpperCase())]));
   return play;
 }
-
-// Three attempts side by side, and the one that leaves least out is filmed.
-const faults = (notes, count) => Array.from({ length: count }, (_, i) => notes.some((o) => Number(o.n) === i + 1)).filter((ok) => !ok).length
-  + STEPS.filter((s) => !notes.some((o) => o.step === s)).length + (notes[0]?.billing ? 0 : 3) + Math.abs(2 - notes.filter((o) => o.react).length);
 
 // Strong feelings are used sparingly. The director often hears one that is not in the words, so Prism
 // reads each such line again, and only the few it is sure about keep one. The rest are said plainly.
@@ -269,8 +263,10 @@ export async function temper(lines, key, opt) {
 export async function screenplay(topic, plot, key, { signal, made } = {}) {
   const all = lines(plot), numbered = all.map((l, i) => `${i + 1}. ${l.do === 'tell' ? `Storyteller (${Name(l.who)}, from the sky, over drawings): ${l.draft}` : l.do === 'say' ? `${Name(l.who)}${people[l.to] ? ` to ${Name(l.to)}` : ''}: ${l.draft}` : `(${Name(l.who)} ${l.how})`}`).join('\n');
   const attempt = async () => objects(await write(screenplayPrompt(topic, plot, numbered), key, { max: 3500, temperature: 0.5, signal }));
-  const tries = (await Promise.allSettled([attempt(), attempt(), attempt()])).filter((r) => r.value?.length).map((r) => r.value).sort((a, b) => faults(a, all.length) - faults(b, all.length));
-  const notes = tries[0] || [], spoken = notes.filter((o) => all[Number(o.n) - 1]?.draft);
+  // one call, and a second only if the first brings nothing. A line without notes is said plainly
+  let notes = await attempt().catch(() => []);
+  if (!notes.length && !signal?.aborted) notes = await attempt().catch(() => []);
+  const spoken = notes.filter((o) => all[Number(o.n) - 1]?.draft);
   const said = spoken.map((o) => ({ text: all[Number(o.n) - 1].draft, mood: o.mood, step: o.step }));
   if (heated(said)) made?.add('feelings');
   const moods = await temper(said, key, { signal });
@@ -280,7 +276,7 @@ export async function screenplay(topic, plot, key, { signal, made } = {}) {
 
 // ---------- 3. dialogue ----------
 const narratorPrompt = ({ head, beat, next }) => [
-  { role: 'system', content: 'You are the narrator of a short, warm, funny animated film about the people of the Mahabharata. Say the one opening line, like someone starting a good story among friends: where we are, who is there, and what is bothering one of them. One sentence, 8 to 20 words, in plain everyday words, a little amused. Keep every fact you are given and add none. No poetry. Answer with the spoken words only.' },
+  { role: 'system', content: 'You are the narrator of a short animated film about the people of the Mahabharata. Say the one opening line, like someone starting a good story among friends: where we are, who is there, and what is bothering one of them. One sentence, 8 to 20 words, in plain everyday words. Keep every fact you are given and add none. No poetry. Answer with the spoken words only.' },
   { role: 'user', content: `Place: ${PLACES[head.place] || PLACES.hall}. There: ${head.open.map(Name).join(' and ')}.\nWhat to tell: ${beat.does}\nThe first line after yours: ${next?.draft || ''}` },
 ];
 
@@ -364,7 +360,7 @@ export async function tell({ topic, about, shape, language = 'en' }, key, { on =
   const script = [];
   let told = Promise.resolve(); // lines are translated side by side, and handed on in order
   for await (const beat of dialogue(topic, play, key, { signal })) {
-    const { does, draft, feels, how, parts, ...keep } = beat; // notes for the actors, not for the film
+    const { does, draft, how, ...keep } = beat; // notes for the actors, not for the film
     const n = script.length - 1;
     script.push(keep);
     if (!keep.text) continue;

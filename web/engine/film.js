@@ -58,7 +58,7 @@ const make = (cls, parent, html = '') => {
 
 const SVG = 'http://www.w3.org/2000/svg';
 const node = (parent, tag, attrs = {}) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
-export const CORNER = { x: 118, floor: 770 }; // where the one who explains looks out of the clouds
+export const PEEK = { x: [118, 882], chin: 566, at: 262 }; // two places in the clouds, left and right. chin: how high every chin is there. at: where it is inside the drawing
 // A label in at most two short lines.
 export function wrap(label, most = 13) {
   const words = String(label || '').split(' '), rows = [''];
@@ -83,12 +83,23 @@ export function stand(a, t, cue, look, still) {
     breath = Math.sin(t * 1.85 + (n % 7));
   }
   const foot = (552 / 560) * h; // where the soles are inside the drawing
-  return { w, h, x: a.x - w / 2, y: (a.floor || FLOOR) - foot + y, tilt, sx, sy, breath, mouth, lids };
+  return { w, h, x: a.x - w / 2, y: (a.chin ? a.chin - (PEEK.at / 560) * h : FLOOR - foot) + y, tilt, sx, sy, breath, mouth, lids };
 }
-// Who looks out of the clouds: whoever is speaking up there, or spoke last.
-export function above(reel, t, cue) {
-  const c = cue?.sky ? cue : reel.cues.findLast((o) => o.sky && o.t0 <= t + 1.2) || reel.cues.find((o) => o.sky && o.t0 > t);
-  return c?.who ? { id: c.who, key: `sky:${c.who}`, x: CORNER.x, floor: CORNER.floor, pose: c.pose, turn: 1, since: t - c.t0 + 0.1 } : null;
+// Who looks out of the clouds during this visit: the first to speak on the left, the second on the right, facing
+// each other. A third takes the place of whoever has been quiet longer. Whoever isn't speaking just listens.
+export function above(reel, t) {
+  const visit = reel.skies.findLast((s) => s.t0 <= t);
+  if (!visit) return [];
+  const said = reel.cues.filter((c) => c.sky && c.who && c.t0 >= visit.t0 && c.t0 < visit.t1), seats = [];
+  let last = -1;
+  for (const c of said) {
+    let i = seats.findIndex((s) => s.id === c.who);
+    const late = c.t0 - 0.1 > t; // hasn't spoken yet: is there already, unless the seat is taken
+    if (i < 0) { i = seats.length < 2 ? seats.length : 1 - last; if (late && seats[i]) break; seats[i] = { id: c.who, pose: 'neutral', from: -9 }; }
+    if (!late) { seats.forEach((s, j) => { if (j !== i && s.pose !== 'neutral') Object.assign(s, { pose: 'neutral', from: c.t0 }); }); Object.assign(seats[i], { pose: c.pose, from: c.t0 - 0.1 }); }
+    last = i;
+  }
+  return seats.map((s, i) => ({ id: s.id, key: `sky:${s.id}`, x: PEEK.x[i], chin: PEEK.chin, pose: s.pose, turn: i ? -1 : 1, since: t - s.from }));
 }
 
 export class Film {
@@ -139,7 +150,6 @@ export class Film {
       this.reel.push({ ...beat, last: beat === lastLine }, c?.seconds, c ? { ...c, weight: weightOf(c.mouths) } : {});
       if (this.reel.skies.length > skies) this.touches.push({ t: this.reel.skies.at(-1).t0, play: 'vision' });
       if (beat.do === 'enter') this.touches.push({ t: from, play: 'enter' });
-      if (beat.do === 'react' && ['angry', 'fear', 'sad', 'warning'].includes(beat.mood)) this.touches.push({ t: from + 0.2, play: 'gasp' });
       if (beat.shot === 'idea' && !beat.sky) this.touches.push({ t: this.reel.cues.at(-1).t0 - 0.2, play: 'light', len: c.seconds });
     }
     this.reel.finish();
@@ -243,9 +253,9 @@ export class Film {
       g.label.setAttribute('y', 58 * i.size + 25);
     }
     for (const [key, g] of this.drawn) if (!seen.has(key)) { g.e.remove(); this.drawn.delete(key); }
-    const guide = above(this.reel, t, cue);
-    for (const [key, p] of Object.entries(this.puppets)) if (key.startsWith('sky:')) p.el.style.display = key === guide?.key ? '' : 'none';
-    if (guide) this.pose(guide, t, cue);
+    const seats = above(this.reel, t);
+    for (const [key, p] of Object.entries(this.puppets)) if (key.startsWith('sky:')) p.el.style.display = seats.some((s) => s.key === key) ? '' : 'none';
+    for (const s of seats) this.pose(s, t, cue);
   }
 
   pose(a, t, cue) {
@@ -280,7 +290,12 @@ export class Film {
       this.say.children[0].textContent = cue.who ? this.looks[cue.who].name : '';
       this.say.children[1].textContent = cue.text;
     }
-    if (cue.sky) { this.say.children[2].style.left = '2.2em'; return; }
+    if (cue.sky) {
+      const seats = above(this.reel, cue.t0), right = seats.findIndex((s) => s.id === cue.who) === 1;
+      this.say.classList.toggle('both', seats.length > 1);
+      this.say.children[2].style.left = right ? 'calc(100% - 2.2em)' : '2.2em';
+      return;
+    }
     const who = people.find((a) => a.id === cue.who);
     if (!who) return;
     // the tail points at the speaker, or towards the edge they are standing beyond
@@ -299,6 +314,7 @@ export const FILM_CSS = `
 .film .above .arrow text{font-size:19px;fill:#A31621}
 .film .corner{position:absolute;inset:0;overflow:hidden}
 .film .say.up{left:59%;max-width:72%}
+.film .say.up.both{left:50%;max-width:60%}
 .film .puppet{position:absolute;left:0;top:0;transform-origin:50% 98.5%}
 .film .puppet svg{display:block;width:100%;height:100%;overflow:visible}
 .film .breath{transform-box:fill-box;transform-origin:50% 100%}

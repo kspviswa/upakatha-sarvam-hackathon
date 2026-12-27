@@ -72,31 +72,31 @@ after it arrives.
 
 ```
 {"title":"Blue Bead Gate","place":"hall","open":["subhadra","abhimanyu"],"billing":{"subhadra":"The Mother of the Chakravyuha Archive","abhimanyu":"The Literal-Minded Scroll Apprentice","drona":"The Bead-Tying Philosopher"},"cast":["subhadra","abhimanyu","drona"],"topic":"Vector embeddings and search by meaning"}
-{"mood":"angry","step":"trouble","shot":"close","do":"say","who":"subhadra","to":"abhimanyu","reacts":"confused","text":"I told you the entry scroll, not just any scroll with entry."}
-{"mood":"confused","step":"try","shot":"two","do":"say","who":"abhimanyu","to":"subhadra","reacts":"warning","text":"I checked every title, Ma, and only the middle one has the word entry in it."}
-{"mood":"warning","step":"try","shot":"two","do":"say","who":"subhadra","to":"abhimanyu","reacts":"curious","text":"I said the first gate, my son, not the middle one."}
-{"mood":"curious","step":"try","shot":"wide","do":"say","who":"abhimanyu","to":"subhadra","reacts":"sad","text":"Then we should line the scrolls up from first page to last and just count them."}
+{"mood":"angry","step":"trouble","shot":"close","do":"say","who":"subhadra","to":"abhimanyu","text":"I told you the entry scroll, not just any scroll with entry."}
+{"mood":"confused","step":"try","shot":"two","do":"say","who":"abhimanyu","to":"subhadra","text":"I checked every title, Ma, and only the middle one has the word entry in it."}
+{"mood":"warning","step":"try","shot":"two","do":"say","who":"subhadra","to":"abhimanyu","text":"I said the first gate, my son, not the middle one."}
+{"mood":"curious","step":"try","shot":"wide","do":"say","who":"abhimanyu","to":"subhadra","text":"Then we should line the scrolls up from first page to last and just count them."}
 {"mood":"sad","step":"trouble","shot":"two","do":"say","who":"subhadra","to":"abhimanyu","text":"We tried that yesterday, and you still opened the middle one because you searched for formation instead of listening."}
 {"mood":"neutral","do":"enter","who":"drona","near":"subhadra"}
 {"mood":"explain","step":"name","shot":"idea","do":"say","who":"drona","to":"subhadra","text":"First, match a color to what each scroll is about. Second, hold a sample color matching your words. Third, pick the scroll whose color sits closest, even if the words do not match."}
-{"mood":"curious","step":"match","shot":"two","do":"say","who":"abhimanyu","to":"drona","reacts":"explain","text":"Acharya, what if I need the middle part instead of the entry scroll?"}
+{"mood":"curious","step":"match","shot":"two","do":"say","who":"abhimanyu","to":"drona","text":"Acharya, what if I need the middle part instead of the entry scroll?"}
 ```
 
 - `mood`: how the line is said. It sets the speaker's face and the voice.
 - `shot`: `two`, `close`, `idea` or `wide`. See Camera. **Whoever speaks is always in the picture.**
-- `react`: a silent moment on somebody's face, after a line that lands hard. This is the only way to show a listener alone.
+- There are no silent reactions. Every beat moves or speaks, listeners just listen, and a feeling shows only on whoever says it.
 - `step`: what the line does: trouble, try, idea, name, match, doubt, catch, smile.
 - `narrate`: one opening line. The characters get the last word, never the narrator.
-- `tell`: the Storyteller, Krishna, speaks to the viewer from the clouds. He need not be on stage.
+- `tell`: the Storyteller, Krishna, speaks to the viewer from the clouds. He need not be on stage. The cloud is for teaching only: in a film with a Storyteller, nobody else speaks up there, and nothing from the story is drawn there.
 - `draw` and `sky`: what appears in the cloud during this line, and that the camera is up there. Worked out from what the model says.
-- `near` and `reacts` are worked out by `repair`: who somebody walks up to, and what shows on the listener's face.
+- `near` is worked out by `repair`: who somebody walks up to.
 
 The model decides **who, where, what, mood and whose face matters**. It never writes animation, framing or code.
 
 `script.js` repairs bad scripts instead of failing. A film must always play:
-- Nobody speaks, is spoken to or reacts before we have watched them walk in. Missing entrances are added, late ones moved up.
+- Nobody speaks, or is spoken to before we have watched them walk in. Missing entrances are added, late ones moved up.
 - Unknown character: drop the beat. Unknown place: the hall. Unknown mood: `neutral`. Unknown shot: `two`.
-- `idea` is used once, on the `name` line. A `narrate` after the first line is dropped. At most three `react`.
+- `idea` is used once, on the `name` line. A `narrate` after the first line is dropped.
 - More than 19 spoken lines: stop there.
 
 ## The film engine
@@ -121,7 +121,6 @@ before a line depends on its mood: anger answers at once, sadness takes a moment
 | Somebody comes in or leaves | Heads turn, then the camera pans to them and goes with them |
 | `two` | The two people talking, leaning towards the speaker, a little closer as the talk goes on |
 | `close` | A cut to the speaker alone, for strong feeling |
-| `react` | A cut to a silent face |
 | `idea` | A slow move in on the speaker. Once per film, on the line where the idea becomes clear |
 | `wide` | Everyone on stage |
 
@@ -178,7 +177,7 @@ if a film is weak, fix the instructions.
    together, with different shapes, ideas and company, and an editor call picks the one that teaches best. Drafts that run long
    stay out. This is where a film is won or lost.
 2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). The director's notes on every numbered line: step, mood,
-   shot, what they feel, silent reactions, and a funny credit for each of the cast. `direct()` puts the notes on the
+   shot, and a credit for each of the cast. Neutral unless the words themselves show a feeling. `direct()` puts the notes on the
    writer's lines, so nothing the writer wrote can get lost. Then `repair`.
 3. **Dialogue.** Every line is spoken as the writer wrote it. Only the narrator's opening is written here. Then, for other
    languages, Mayura translates each line.

@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { draw, POSES } from '../web/engine/rig.js';
 import { Reel } from '../web/engine/stage.js';
+import { above } from '../web/engine/film.js';
 import { repair } from '../web/engine/script.js';
 import { MOODS, poseFor } from '../web/engine/moods.js';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
@@ -176,4 +177,17 @@ test('files outside web/ are not served', async () => {
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.notEqual((await fetch(`${base}/..%2f.env`)).status, 200);
   assert.notEqual((await fetch(`${base}/%2e%2e/server/index.mjs`)).status, 200);
+});
+
+test('the sky belongs to the storyteller, and the story stays on the ground', () => {
+  const beats = repair([{ title: 'T', place: 'hall', open: ['arjuna', 'drona'] }, say('arjuna', 'drona', { draw: [1] }), { do: 'tell', who: 'krishna', text: 'One.' }, say('drona', 'arjuna'), { do: 'tell', who: 'krishna', text: 'Two.' }], NAMES);
+  for (const b of beats.slice(1)) assert.equal(!!b.sky, b.do === 'tell');
+});
+test('two people in the clouds look out on either side, facing each other, with their chins level', () => {
+  const reel = reelOf([{ open: ['abhimanyu', 'bhishma'] }, say('abhimanyu', 'bhishma', { sky: true }), say('bhishma', 'abhimanyu', { sky: true }), say('abhimanyu', 'bhishma', { sky: true })]);
+  for (const c of reel.cues) {
+    const seats = above(reel, (c.t0 + c.t1) / 2);
+    assert.deepEqual(seats.map((s) => [s.id, s.turn]), [['abhimanyu', 1], ['bhishma', -1]]);
+    assert.ok(seats[0].x < 500 && seats[1].x > 500 && seats[0].chin === seats[1].chin);
+  }
 });
