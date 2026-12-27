@@ -159,7 +159,7 @@ export class Reel {
       this.rise();
       const start = this.t + (PAUSE[beat.mood] ?? 0.28) * 0.7;
       this.board.push(beat, start, seconds);
-      return this.cue(beat, start, seconds, { ...extra, sky: true, pose: poseFor(beat.mood) }, 0.14);
+      return this.cue(beat, start, seconds, { ...extra, sky: true, tells: beat.do === 'tell', pose: poseFor(beat.mood) }, 0.14);
     }
     if (beat.do === 'react') return; // older scripts have silent faces: they are not played any more
     this.fall();

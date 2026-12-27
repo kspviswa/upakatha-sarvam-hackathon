@@ -6,7 +6,7 @@ import { audio } from './player.js';
 import { Reel } from './stage.js';
 import { FLOOR, WORLD, parallax } from './camera.js';
 import { thing } from './things.js';
-import { sky } from './sky.js';
+import { sky, glow, GLOW } from './sky.js';
 import { hall } from './hall.js';
 import { garden } from './places/garden.js';
 import { kitchen } from './places/kitchen.js';
@@ -85,6 +85,8 @@ export function stand(a, t, cue, look, still) {
   const foot = (552 / 560) * h; // where the soles are inside the drawing
   return { w, h, x: a.x - w / 2, y: (a.chin ? a.chin - (PEEK.at / 560) * h : FLOOR - foot) + y, tilt, sx, sy, breath, mouth, lids };
 }
+// The storyteller's light: behind the head, turning slowly and breathing.
+export const halo = (seat, t, still) => ({ x: seat.x, y: seat.chin - 72, turn: still ? 0 : t * 5, size: still ? 1 : 1 + Math.sin(t * 1.6) * 0.03 });
 // Who looks out of the clouds during this visit: the first to speak on the left, the second on the right, facing
 // each other. A third takes the place of whoever has been quiet longer. Whoever isn't speaking just listens.
 export function above(reel, t) {
@@ -99,7 +101,8 @@ export function above(reel, t) {
     if (!late) { seats.forEach((s, j) => { if (j !== i && s.pose !== 'neutral') Object.assign(s, { pose: 'neutral', from: c.t0 }); }); Object.assign(seats[i], { pose: c.pose, from: c.t0 - 0.1 }); }
     last = i;
   }
-  return seats.map((s, i) => ({ id: s.id, key: `sky:${s.id}`, x: PEEK.x[i], chin: PEEK.chin, pose: s.pose, turn: i ? -1 : 1, since: t - s.from }));
+  const teller = said.find((c) => c.tells)?.who;
+  return seats.map((s, i) => ({ id: s.id, glows: s.id === teller, key: `sky:${s.id}`, x: PEEK.x[i], chin: PEEK.chin, pose: s.pose, turn: i ? -1 : 1, since: t - s.from }));
 }
 
 export class Film {
@@ -122,7 +125,8 @@ export class Film {
     this.world = make('world', el, this.layers.map((l) => l.svg).join(''));
     this.layers.forEach((l, i) => { l.el = this.world.children[i]; });
     const { back, front } = sky();
-    this.above = make('above', el, `${back}<svg class="drawing" viewBox="0 0 1000 620"></svg><div class="corner"></div>${front}`);
+    this.above = make('above', el, `${back}<svg class="drawing" viewBox="0 0 1000 620"></svg><svg class="halo" viewBox="${-GLOW} ${-GLOW} ${GLOW * 2} ${GLOW * 2}">${glow()}</svg><div class="corner"></div>${front}`);
+    this.halo = this.above.querySelector('.halo');
     this.drawing = this.above.querySelector('.drawing');
     this.corner = this.above.querySelector('.corner');
     this.drawn = new Map();
@@ -256,6 +260,9 @@ export class Film {
     const seats = above(this.reel, t);
     for (const [key, p] of Object.entries(this.puppets)) if (key.startsWith('sky:')) p.el.style.display = seats.some((s) => s.key === key) ? '' : 'none';
     for (const s of seats) this.pose(s, t, cue);
+    const lit = seats.find((s) => s.glows), h = lit && halo(lit, t, this.still);
+    this.halo.style.display = lit ? '' : 'none';
+    if (lit) this.halo.style.transform = `translate(${h.x - GLOW}px, ${h.y - GLOW}px) rotate(${h.turn}deg) scale(${h.size})`;
   }
 
   pose(a, t, cue) {
@@ -310,6 +317,7 @@ export const FILM_CSS = `
 .film .world>svg{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0}
 .film .above{position:absolute;left:0;top:0;width:${WORLD[0]}px;height:${WORLD[1]}px;transform-origin:0 0;visibility:hidden}
 .film .above>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.film .above>.halo{inset:auto;left:0;top:0;width:${GLOW * 2}px;height:${GLOW * 2}px}
 .film .above text{font-weight:800;font-size:24px;fill:#2B1A10;text-anchor:middle;paint-order:stroke;stroke:#FFFAEE;stroke-width:7px;stroke-linejoin:round}
 .film .above .arrow text{font-size:19px;fill:#A31621}
 .film .corner{position:absolute;inset:0;overflow:hidden}

@@ -3,8 +3,8 @@
 import { draw } from './rig.js';
 import { WORLD, parallax } from './camera.js';
 import { thing } from './things.js';
-import { sky } from './sky.js';
-import { PLACES, above, arrowHead, stand, wrap } from './film.js';
+import { sky, glow, GLOW } from './sky.js';
+import { PLACES, above, halo, arrowHead, stand, wrap } from './film.js';
 
 const [W, H] = WORLD, INK = '#2B1A10', GOLD = '#F6A800', RICE = '#FFF1D2';
 const FACE = '"Baloo 2", "Baloo Thambi 2", "Baloo Tammudu 2", system-ui, sans-serif', SHOW = 'Shrikhand, "Baloo 2", serif';
@@ -92,7 +92,8 @@ export class Painter {
   async scene(t) {
     const { c, film, k } = this, { people, cue, view, lift } = film.reel.at(t, film.still);
     const cast = await Promise.all(people.map((a) => this.actor(a, t, cue)));
-    const speakers = lift > 0 ? await Promise.all(above(film.reel, t).map((a) => this.actor(a, t, cue))) : [];
+    const seats = lift > 0 ? above(film.reel, t) : [], speakers = await Promise.all(seats.map((a) => this.actor(a, t, cue)));
+    const lit = seats.find((s) => s.glows), light = lit && await this.get('halo', () => pixels(glow(), [-GLOW, -GLOW, GLOW * 2, GLOW * 2], k * 1.2));
     const board = lift > 0 ? film.reel.board.at(t) : null;
     const things = board && await Promise.all(board.things.map((i) => this.get(`thing/${i.kind}`, () => pixels(thing(i.kind), [-80, -80, 160, 160], k * 1.8))));
     c.setTransform(k, 0, 0, k, 0, 0);
@@ -112,7 +113,9 @@ export class Painter {
       c.drawImage(this.back, 0, 0, W, 700);
       board.arrows.forEach((a) => this.arrow(a));
       board.things.forEach((i, n) => this.thing(i, things[n]));
-      c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); speakers.forEach((f) => f()); c.restore();
+      c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
+        if (lit) { const h = halo(lit, t, film.still); c.save(); c.translate(h.x, h.y); c.rotate((h.turn * Math.PI) / 180); c.scale(h.size, h.size); c.drawImage(light, -GLOW, -GLOW, GLOW * 2, GLOW * 2); c.restore(); }
+        speakers.forEach((f) => f()); c.restore();
       c.drawImage(this.front, 0, 0, W, 700);
       c.restore();
     }
