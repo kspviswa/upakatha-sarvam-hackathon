@@ -8,9 +8,11 @@ from the clouds and says what each part of it stands for in the real technology.
 
 Watch one now: **https://upakatha.viswakumar.com**. Ten films play without a key.
 
+**[Watch the demo](https://kspviswa.github.io/upakatha-sarvam-hackathon/upakatha-demo.mp4)** (3 minutes, with sound): a question is typed, every model does its step, and the whole film plays. Nothing is cut or sped up. The file is in [`demo/`](demo/).
+
 Built for the Sarvam Year-End Hackathon, in the *Learn a New Skill* track.
 
-**Status:** ask a question and it becomes a short animated film, which you can watch and download. Pausing a film to ask a guru something is not built yet.
+**Status:** ask a question and it becomes a short animated film, which you can watch and download.
 
 ## Run it
 
