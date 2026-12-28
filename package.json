@@ -2,7 +2,7 @@
   "name": "upakatha",
   "version": "0.1.0",
   "private": true,
-  "description": "Ask a tech question. Five gurus from the Mahabharata answer it from five angles.",
+  "description": "Ask a tech question. The family from the Mahabharata acts out the answer in a short animated film.",
   "type": "module",
   "license": "CC-BY-NC-4.0",
   "engines": { "node": ">=22.9" },

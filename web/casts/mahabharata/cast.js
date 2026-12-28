@@ -26,7 +26,7 @@ export const cast = {
     arjuna: { level: 'practitioner', voice: 'ojas_en_social', manner: 'Focused. Wants to use it properly.' },
     draupadi: { level: 'challenger', voice: 'aditi_en_stories', manner: 'Asks the question everyone else is avoiding.' },
   },
-  // In the films, but not in the pop-up.
+  // In the films only.
   others: {
     subhadra: { voice: 'shalini_en_companion', manner: 'Warm, quick, will not be talked down to.' },
     balarama: { voice: 'ratan_hi_sports', manner: 'Strong, blunt, quick to anger and quick to forgive.' },

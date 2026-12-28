@@ -1,7 +1,7 @@
 // The only file that talks to Sarvam. Five jobs:
-//   decide()     Sarvam Prism  -> a quick choice: how to tell this topic, or which guru should answer
+//   decide()     Sarvam Prism  -> a quick choice: what the question is really after
 //   compose()    GLM 5.3 Flash -> the story, on Sarvam Token Factory, handed over as it is written
-//   write()      Sarvam 105B   -> the direction and the drawings (answer() streams a guru's reply)
+//   write()      Sarvam 105B   -> the direction and the drawings
 //   translate()  Mayura        -> one spoken line in Hindi, Tamil or Telugu
 //   speak()      text to speech -> one line of audio
 // It runs in the visitor's browser, and calls Sarvam directly. Every call uses the key it is given:

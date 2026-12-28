@@ -7,16 +7,10 @@ to unreleased Sarvam documentation here or anywhere else in the repo.
 
 The user types **any** tech or AI topic. Sarvam writes a short new story about it, set among characters of the
 Mahabharata, and it plays like an animated film: characters walk in, face each other, talk aloud, and the camera
-moves with them. At any point the user can pause and ask a question.
+moves with them.
 
-Two layers, and they never mix:
-
-1. **The film.** Written once (question, story, direction, pictures), then **locked**. Every question gets its own story, and the story
-   directs the camera. Nothing the user asks changes a line of it.
-2. **The pop-up.** Pausing freezes and dims the scene. One of five gurus pops up in front, facing the user, and
-   answers live. Resuming closes the pop-up, and the film carries on.
-
-"Pause the film and talk to its characters" is what makes this different. Protect it above every other feature.
+The film is written once (question, story, direction, pictures), then **locked**. Every question gets its own story, and the
+story directs the camera.
 
 ## What the visitor sees
 
@@ -37,7 +31,7 @@ Two layers, and they never mix:
 |---|---|
 | `web/engine/ink.js` | Done. Hand-inked drawing kit (`Pen`): seeded, deterministic |
 | `web/engine/rig.js` | Done. `draw(look, pose, { turn })` returns an SVG string. Front view and both turned views |
-| `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)`. Used by both layers |
+| `web/engine/player.js` | Done. `Actor`: snaps between poses, blinks, breathes, `speak(buffer)`, `mime(text)` |
 | `web/engine/moods.js` | Done. mood -> pose |
 | `web/engine/hall.js`, `web/engine/places/garden.js` | Done. Palace hall and garden |
 | `web/engine/script.js` | Done. `repair`: puts a badly written screenplay right, so that a film always plays |
@@ -58,12 +52,11 @@ Two layers, and they never mix:
 | `scripts/demo.mjs` | `npm run demo -- "How does an LLM work?"` records the real website, with sound, from typing the question to the end of the film. Saves the recording and the film in `tmp/demo/` |
 | `scripts/videos.mjs` | `npm run videos` makes the MP4s of library films in `videos/`, which is not in the repo. They are uploaded to the GitHub release `films`, and the Download links point there. Run it after `npm run film`. Phones play library films as ordinary videos, from GitHub Pages: after changing the release, run the `Videos` workflow, which copies them there. A visitor's own film is made into an MP4 in their browser |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
-| `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
-| `web/sarvam.js` | Done: `decide` and `route` (Prism), `compose` (GLM 5.3 Flash on Sarvam Token Factory), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
+| `web/preview.*` | Pose sheet and a talking row. Keep as a test page |
+| `web/sarvam.js` | Done: `decide` (Prism), `compose` (GLM 5.3 Flash on Sarvam Token Factory), `write` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
 | `server/index.mjs` | `npm run dev`: shows `web/` on this computer, and nothing else |
 | `scripts/studio.mjs` | Settings from `.env`, for the scripts only |
-| `web/prompt.js` | Written for the old question-only design |
-| `web/popup.js` | **To build** |
+| `web/prompt.js` | Written for the old question-only design. Only `npm run check` and the tests use it |
 
 Commands: `npm run dev` (port 5173), `npm test`, `npm run check` (real API calls), `npm run voices -- drona,shakuni ta`,
 `npm run bundle`. Node 22.9+. No dependencies and no build step: keep it that way unless there is a strong reason.
@@ -109,7 +102,7 @@ The model decides **who, where, what, mood and whose face matters**. It never wr
 view: slide the features and beard about 18 units towards the turn, narrow the far eye, hide the far ear, shift the
 crown slightly. Draw both directions. Don't mirror the finished picture, or sashes, feathers and quivers will jump
 sides. The gesturing hand should be on the side of the person being addressed. Front view must stay as it is now,
-because the pop-up uses it.
+because the front page and the titles use it.
 
 **Faces.** Six original poses plus `sad`, `afraid` and `angry`, so strong feelings don't share the thinking pose.
 
@@ -150,27 +143,14 @@ word that names it. Only roomy things can hold others. A thing keeps its name an
 plays. If audio fails, `mime` the line and carry on. Title card first, with a small "a new story" label, which also
 covers the wait. Lines appear as speech bubbles.
 
-**Pause and resume.** Pause stops sound and all movement at once. The script keeps loading behind it. Resume replays
-the interrupted line from its beginning, then carries on.
-
-## The pop-up
-
-- Pausing opens it: the ask field, the five gurus, and a Resume button that is always visible.
-- The guru stands in front of the dimmed scene, front view, with his colour behind him. He speaks to the user.
-- Five angles: Krishna = why, Bhishma = rules, Drona = how, Shakuni = breaks, Yudhishthira = cost.
-- Prism picks who answers, choosing among gurus who are **not on stage at that moment**. The user can tap any guru,
-  even mid-answer: he cuts in and answers the same question from his angle.
-- Send the title and script **only up to the paused line**, so "why did she say that?" works without spoilers.
-- Answers are 2 to 4 short lines, in the existing `{"mood","text"}` format. Several questions in a row are fine.
-- Resume cuts off the answer at once.
+**Pause and resume.** Pause stops sound and all movement at once. Resume replays the interrupted line from its beginning,
+then carries on.
 
 ## No server
 
 Everything runs in the browser, which calls Sarvam directly with the visitor's key: `tell()` in `web/story.js` writes the film,
-`speak()` in `web/sarvam.js` voices it. The pop-up will use `route()` and `answer()` the same way. Anything in `web/` is public, so the
+`speak()` in `web/sarvam.js` voices it. Anything in `web/` is public, so the
 name of Sarvam's latest TTS model can't be there: visitors' films use Bulbul v4 Flash, and only the scripts use the latest.
-
-`web/prompt.js` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
 **A story takes four steps**, all in `web/story.js`, and the models write every word. Never hand-write or hand-fix a script:
 if a film is weak, fix the instructions, or run it again and choose.
@@ -256,14 +236,13 @@ in the browser. Sound for it comes from an `OfflineAudioContext`.
    Topics: why AI chats forget, one-time passwords, APIs, the cloud, encryption, caching, AI making things up,
    AI agents, how search finds things, why apps need updates.
 6. **`web/index.html`:** topic, language, optional line about you, then the film. Done, except the language and the line about you.
-7. **The pop-up**, as specified above.
-8. **Garden, riverbank, war camp,** and a kitchen. Done.
-9. **Hindi, Tamil and Telugu,** chosen on the form. Done.
-10. **Saved films** in `web/samples/`, with script and audio, playable without a key. Done, and downloadable as MP4.
-11. **"That was slop" button:** saves the topic, script or answer, and language, for product feedback to Sarvam.
-12. **README:** describes the film and every step. Done.
+7. **Garden, riverbank, war camp,** and a kitchen. Done.
+8. **Hindi, Tamil and Telugu,** chosen on the form. Done.
+9. **Saved films** in `web/samples/`, with script and audio, playable without a key. Done, and downloadable as MP4.
+10. **"That was slop" button:** saves the topic, script or answer, and language, for product feedback to Sarvam.
+11. **README:** describes the film and every step. Done.
 
 **Not now:** memory between visits, switching language mid-film, letting users edit scripts.
 
 Done means: a stranger opens the link, plays a saved film with no key, adds a key, types their own topic, watches it
-play, pauses to ask something, gets an answer from a guru, and resumes where they left off.
+play, and downloads it.

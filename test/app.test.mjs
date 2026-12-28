@@ -145,7 +145,7 @@ test('every mood has a pose and every angle has a teacher', () => {
   assert.ok(POSES[poseFor('made up')]);
   for (const a of Object.keys(ANGLES)) assert.ok(cast.looks[teacherFor(a)]);
 });
-test('route picks the guru for the chosen angle', async () => {
+test('route picks the teacher for the chosen angle', async () => {
   assert.equal(teacherFor((await route('x', ANGLES, 'visitor')).angle), 'shakuni');
 });
 test('answers arrive line by line, and survive a badly formatted one', async () => {

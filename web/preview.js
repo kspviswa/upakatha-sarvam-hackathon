@@ -1,4 +1,4 @@
-// Cast preview: a scripted scene, so the look and the guru switch can be judged before
+// Cast preview: a scripted scene, so the look and the switch between characters can be judged before
 // any API call is wired up. The live app replaces SCENE with lines from Sarvam.
 import { Actor, CSS } from './engine/player.js';
 import { draw, POSES } from './engine/rig.js';
@@ -51,8 +51,8 @@ async function line(actor, who, mood, text, signal) {
 async function ask(id, { fromStart = false } = {}) {
   run?.abort();
   const { signal } = (run = new AbortController());
-  document.querySelectorAll('.gurus button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
-  const row = $('.gurus'), chosen = row.querySelector(`[data-id=${id}]`)?.parentElement;
+  document.querySelectorAll('.teachers button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
+  const row = $('.teachers'), chosen = row.querySelector(`[data-id=${id}]`)?.parentElement;
   if (chosen) row.scrollTo({ left: chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2, behavior: 'smooth' });
   if (teacher.look.id !== id) teacher.cast(cast.looks[id]);
   stage.style.setProperty('--wall', cast.teachers[id].colour);
@@ -70,7 +70,7 @@ for (const [id, t] of Object.entries(cast.teachers)) {
   const face = draw(cast.looks[id]).replace(/viewBox="[^"]+"/, 'viewBox="70 -4 280 300" preserveAspectRatio="xMidYMin meet"');
   li.innerHTML = `<button data-id="${id}" aria-pressed="false" style="--c:${t.colour}"><span class="pic">${face}</span><strong>${cast.looks[id].name}</strong><span>${ANGLES[t.angle].label}</span></button>`;
   li.firstChild.onclick = () => ask(id);
-  $('.gurus').append(li);
+  $('.teachers').append(li);
 }
 
 const pick = $('#who');
