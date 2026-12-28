@@ -27,7 +27,7 @@ await Promise.all([server, taker].map((s) => new Promise((r) => s.listen(0, '127
 const site = `http://127.0.0.1:${server.address().port}/`, take = `http://127.0.0.1:${taker.address().port}/`;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'upakatha-'));
 const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', '--window-size=1600,900', '--force-device-scale-factor=1.2', '--hide-scrollbars', '--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
-if (process.platform === 'darwin') spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore' }); // a sleeping screen stops the drawing
+if (process.platform === 'darwin') spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore' }).unref(); // a sleeping screen stops the drawing
 const gone = new Promise((r) => { chrome.on('exit', r); }), marks = {};
 process.once('SIGINT', () => { chrome.kill(); process.exit(130); });
 let failed;
@@ -122,3 +122,4 @@ try {
 }
 if (failed) { console.error('FAILED', failed.message); process.exit(1); }
 console.log(`Saved in ${dir}/`);
+process.exit(0);
