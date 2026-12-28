@@ -2,20 +2,15 @@
 
 *Upakatha: a story within a story.*
 
-Ask any tech or AI question. A guru from the Mahabharata answers it aloud, and at any moment you can
-turn to another guru, who cuts in with a different angle on the same question.
+Ask any tech or AI question. The family from the Mahabharata acts out the answer in an animated film of one to two minutes.
+First the scene: a small trouble in a palace, and somebody who finds the way out. Then Krishna, the storyteller, looks down
+from the clouds and says what each part of it stands for in the real technology. It takes about a minute to make.
 
-| Guru | Angle |
-|---|---|
-| Krishna | Why it matters |
-| Bhishma | The first rules |
-| Drona | How it works |
-| Shakuni | How it breaks |
-| Yudhishthira | When not to use it |
+Watch one now: **https://upakatha.viswakumar.com**. Ten films play without a key.
 
 Built for the Sarvam Year-End Hackathon, in the *Learn a New Skill* track.
 
-**Status:** type a topic and it becomes a short animated film, which you can watch and download. Asking a guru during the film is being built.
+**Status:** ask a question and it becomes a short animated film, which you can watch and download. Pausing a film to ask a guru something is not built yet.
 
 ## Run it
 
@@ -32,14 +27,18 @@ Ten films in the library play without a key: a mix of English, Hindi, Tamil and 
 
 ## How it uses Sarvam
 
-| Product | Job |
-|---|---|
-| **Sarvam Prism** | Decides how to tell the topic: as a tale with a villain, or as a straight talk |
-| **Sarvam 105B** | Writes the story, the screenplay and the dialogue, and chooses the drawings |
-| **Mayura** | Puts every line into Hindi, Tamil or Telugu, with technical words left in English |
-| **Text to speech** | Voices every line: Bulbul v4 Flash for the films you make, and Sarvam's latest TTS model for the ten in the library |
+| Step | Model | Job |
+|---|---|---|
+| 1. Understand | **Sarvam Prism** | Decides what the question is really after: how it works, what it is for, why it exists, how two things differ, what goes wrong, or whether to use it |
+| 2. Story | **GLM 5.3 Flash**, on **Sarvam Token Factory** | Plans the answer, then writes every line, in one call. If it can't, **Sarvam 105B** does |
+| 3. Direction | **Sarvam 105B Conversations**, then **Prism** | A mood and a shot for every line. Prism then checks every strong feeling against the words |
+| 4. Cloud drawings | **Sarvam 105B Conversations** | Chooses what Krishna draws while he explains |
+| 5. Translation | **Mayura** | Puts every line into Hindi, Tamil or Telugu, with technical words left in English |
+| 6. Voices | **Bulbul v4 Flash** | Every character has their own voice. The library films use Sarvam's latest TTS model as well |
+| 7. Check | **Saaras v4** | Library films only: listens to every recorded line, and has it said again if a word came out wrong |
+| 8. Film | Your browser | Draws, films, scores, and saves an MP4 |
 
-Every film's credits name the models that worked on it. All the calls live in [`web/sarvam.js`](web/sarvam.js), and the four passes that write a film in [`web/story.js`](web/story.js).
+Every film's credits name the models that worked on it. All the calls live in [`web/sarvam.js`](web/sarvam.js), except listening, which is in [`scripts/film.mjs`](scripts/film.mjs). The steps that write a film are in [`web/story.js`](web/story.js).
 
 ## How the animation works
 

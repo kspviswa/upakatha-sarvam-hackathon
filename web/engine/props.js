@@ -37,7 +37,44 @@ export const PROPS = {
     for (const [x, y] of [[-10, -42], [6, -48], [0, -30], [15, -34], [-18, -28]]) p.blob(ellipse(x, y, 5, 3.4), GOLD, 2);
     if (broken) p.stroke([[-4, -66], [6, -44], [-4, -20]], 6, INK, 0.5);
   } },
-  chest: { about: 'a wooden chest with a lid, closed when it appears', can: ['open', 'close', 'break', 'glow'], wide: 66, draw(p, { open, broken, lit }) {
+  basket: { about: 'a cane basket full of mangoes', can: ['break', 'glow'], wide: 54, draw(p, { broken }) {
+    if (!broken) { for (const [x, y] of [[-26, -56], [0, -64], [26, -56], [-13, -72], [14, -73]]) { p.blob(ellipse(x, y, 16, 14), '#F6A92A', 4); p.stroke([[x - 5, y - 6], [x + 2, y - 8]], 3.4, RICE, 0.6); } p.blob(spline([[14, -86], [30, -100], [34, -88]], true, 6), '#4E8F4A', 3); }
+    p.blob(spline([[-34, 0], [-52, -44], [-48, -52], [48, -52], [52, -44], [34, 0]], true, 9), '#C98A4B', 5);
+    for (const y of [-38, -25, -12]) p.stroke([[-44 - y / 6, y], [0, y + 4], [44 + y / 6, y]], 3.6, '#8A5526', 0.7);
+    for (const x of [-26, -9, 9, 26]) p.stroke([[x * 1.2, -46], [x, -4]], 3.4, '#8A5526', 0.5);
+    if (broken) p.blob(spline([[-14, -52], [-4, -30], [-12, -8], [10, -14], [14, -36], [8, -52]], true, 6), DARK, 3);
+  } },
+  letter: { about: 'a folded letter, sealed with red wax', can: ['open', 'close', 'break', 'glow'], wide: 50, draw(p, { open, broken }) {
+    if (open) { p.blob(box(-40, -104, 40, -4), RICE, 4.6); for (const [i, y] of [-86, -70, -54, -38, -22].entries()) p.stroke([[-28, y], [i % 2 ? 14 : 28, y]], 4.2, '#8E6A4A', 0.8); }
+    else { p.blob(box(-50, -66, 50, -2), RICE, 5); p.stroke([[-48, -64], [0, -28], [48, -64]], 4.4, INK, 0.9); p.blob(ellipse(0, -30, 12), RED, 3.6); }
+    if (broken) p.blob(sharp([[-6, open ? -106 : -68], [10, open ? -106 : -68], [2, -44], [10, -24], [0, 0], [-8, -26], [-2, -44]], 5), DARK, 2);
+  } },
+  seal: { about: 'a royal seal: the stamp that proves who sent something', can: ['break', 'glow'], wide: 36, draw(p, { broken }) {
+    p.blob(spline([[-12, -34], [-9, -58], [-20, -76], [0, -96], [20, -76], [9, -58], [12, -34]], true, 9), WOOD, 5);
+    p.stroke([[-8, -78], [-2, -86]], 4, '#E0A066', 0.7);
+    p.blob(box(-34, -36, 34, -18), GOLD, 4.6); p.blob(box(-30, -18, 30, 0), RED, 4.6);
+    for (const x of [-16, 0, 16]) p.dot(x, -27, 3.6, RED);
+    if (broken) p.stroke([[4, -90], [-6, -62], [8, -40], [-4, -20], [6, 0]], 6, INK, 0.7);
+  } },
+  key: { about: 'a big brass key', can: ['break', 'glow'], wide: 34, draw(p, { broken }) {
+    p.blob(ellipse(0, -82, 22, 21), GOLD, 5); p.blob(ellipse(0, -82, 9), DARK, 3);
+    p.blob(box(-6, -62, 6, broken ? -34 : -2), GOLD, 4.4);
+    if (broken) { p.blob(sharp([[12, -24], [30, -4], [22, 2], [4, -16]], 6), GOLD, 4); return; }
+    p.blob(box(5, -26, 24, -17), GOLD, 4); p.blob(box(5, -11, 20, -2), GOLD, 4);
+  } },
+  lock: { about: 'a padlock, shut when it appears', can: ['open', 'close', 'break', 'glow'], wide: 40, draw(p, { open, broken }) {
+    p.stroke(open ? [[-22, -50], [-24, -84], [0, -102], [24, -86], [24, -70]] : [[-22, -46], [-22, -72], [0, -90], [22, -72], [22, -46]], 13, INK, 0.2);
+    p.stroke(open ? [[-22, -50], [-24, -84], [0, -102], [24, -86], [24, -70]] : [[-22, -46], [-22, -72], [0, -90], [22, -72], [22, -46]], 7, '#C9CDD2', 0.2);
+    p.blob(box(-36, -54, 36, 0), GOLD, 5); p.blob(ellipse(0, -32, 8), DARK, 0); p.blob(sharp([[-4, -30], [4, -30], [7, -12], [-7, -12]], 5), DARK, 0);
+    if (broken) p.stroke([[-20, -52], [-6, -36], [-18, -20], [-2, 0]], 6, INK, 0.7);
+  } },
+  lamp: { about: 'a brass oil lamp with a flame. When it breaks, the flame goes out', can: ['break', 'glow'], wide: 40, draw(p, { broken }, f) {
+    if (broken) p.stroke([[0, -66], [7, -80], [-5, -92], [4, -108]], 5, '#8D8580', 0.5);
+    else { p.blob(spline([[-11, -60], [-12, -76], [shift(f, 0) * 3, -104 + shift(f, 1) * 4], [12, -76], [11, -60]], true, 7), '#F2664F', 3.4); p.blob(spline([[-5, -61], [-6, -72], [shift(f, 2) * 2, -86], [6, -72], [5, -61]], true, 6), '#FFE27A', 0); }
+    p.blob(spline([[-30, 0], [-22, -10], [-7, -14], [-6, -36], [6, -36], [7, -14], [22, -10], [30, 0]], true, 8), '#D9951F', 4.6);
+    p.blob(spline([[-40, -60], [-30, -40], [0, -34], [30, -40], [40, -60]], true, 8), GOLD, 5);
+  } },
+  chest: { about: 'a wooden chest with a lid, closed when it appears. Other objects can go into it', holds: true, can: ['open', 'close', 'break', 'glow'], wide: 66, draw(p, { open, broken, lit }) {
     if (open) { p.blob(spline([[-60, -54], [-60, -54], [-56, -104], [-40, -118], [40, -118], [56, -104], [60, -54], [60, -54]], true, 8), '#7D4420', 5); p.blob(box(-62, -64, 62, -48), DARK, 4); }
     p.blob(box(-62, -56, 62, 0), WOOD, 5);
     if (!open) { p.blob(spline([[-64, -54], [-64, -54], [-60, -82], [-42, -94], [42, -94], [60, -82], [64, -54], [64, -54]], true, 8), '#BF7234', 5); }
@@ -51,7 +88,7 @@ export const ACTS = ['appear', 'disappear', 'open', 'close', 'break', 'glow'];
 export const AROUND = [-110, -170, 220, 190]; // the box every drawing fits in
 
 const kept = new Map();
-export const FLICKERS = (i) => i.kind === 'fire' || (i.kind === 'pot' && i.state.broken);
+export const FLICKERS = (i) => i.kind === 'fire' || (i.kind === 'lamp' && !i.state.broken) || (i.kind === 'pot' && i.state.broken);
 export const artOf = (i) => `${i.kind}/${+!!i.state.open}${+!!i.state.broken}${+!!i.state.lit}/${i.frame}`;
 export function art(i) {
   const key = artOf(i);
@@ -96,7 +133,7 @@ export class Props {
     }
     if (!i) return null;
     if (act === 'disappear') {
-      const box = this.here(into);
+      const found = this.here(into), box = PROPS[found?.kind]?.holds ? found : null;
       for (const o of this.items) if (o === i || (o.under === i && o.t1 === Infinity)) { o.t1 = t; if (box && box !== o) o.into = box; }
       return box || i;
     }
@@ -124,6 +161,28 @@ export class Props {
       return [seen];
     });
   }
+}
+
+// "[pot and grain go into chest]" -> what each object does. ids: every object seen so far, and it learns new ones.
+// Returns null when the words are not clear: then the director says what they mean.
+const VERBS = [
+  ['into', /\b(?:go(?:es)?|is put|are put|is packed|are packed|is placed|are placed|disappears?)\s+(?:in|into|inside)\b/], ['appear', /\bappears?\b/], ['disappear', /\bdisappears?\b/],
+  ['open', /\bopens?\b/], ['close', /\bcloses?\b/], ['break', /\bbreaks?\b|\bburns?\b|\bgoes out\b|\btears?\b|\bcracks?\b/], ['glow', /\bglows?\b/]];
+export function actsIn(row) {
+  const NAMED = new RegExp(`\\b(second |new |another )?(${Object.keys(PROPS).join('|')})\\s?(\\d)?\\b`, 'g');
+  const named = (s) => [...s.matchAll(NAMED)].map(([, other, kind, n]) => ({ kind, id: kind + (n > 1 ? n : other ? 2 : '') }));
+  const acts = [];
+  let who = [];
+  for (const bit of row.toLowerCase().split(/[,;.]|\band\b|\bthen\b/).filter((s) => s.trim())) {
+    const verb = VERBS.find(([, r]) => r.test(bit));
+    if (!verb) { const more = named(bit); if (!more.length) return null; who.push(...more); continue; }
+    const at = bit.search(verb[1]), before = named(bit.slice(0, at)), after = named(bit.slice(at));
+    if (before.length) who.push(...before);
+    if (!who.length) { if (!acts.length) return null; who = [acts.at(-1)]; }
+    for (const { id, kind } of who) acts.push({ id, kind, act: verb[0] === 'into' ? 'disappear' : verb[0], ...(verb[0] === 'into' && after[0] && { into: after[0].id }), ...(verb[0] === 'appear' && after[0] && { on: after[0].id }) });
+    who = [];
+  }
+  return acts.length && !who.length ? acts : null;
 }
 
 // Puts right what the model asked for: only known objects, doing what they can do, and nothing that isn't there.
@@ -155,7 +214,7 @@ export function tidy(start, beats) {
       }
       if (!ACTS.includes(act) || !it) return [];
       if (act === 'disappear') {
-        const box = into !== id && here.get(into), opens = box && PROPS[box.kind].can.includes('open');
+        const box = into !== id && here.get(into), opens = box && PROPS[box.kind].holds;
         for (const [j, v] of here) if (j === id) here.delete(j); else if (v.on === id && !opens) here.delete(j); else if (v.on === id) v.on = undefined;
         if (!opens) return [{ id, act }];
         const shut = !box.open; box.open = true;

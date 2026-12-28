@@ -1,12 +1,12 @@
 [
-{"id":"docker","name":"Docker","topic":"Docker and containers","head":{"title":"The Grandsire's Promise","cast":["arjuna","bhishma"]}},
-{"id":"kubernetes-hi","name":"Kubernetes","topic":"Kubernetes","head":{"title":"The Shouting Manager","cast":["subhadra","krishna"],"language":"hi"}},
-{"id":"pki-ta","name":"PKI","topic":"PKI: public keys, certificates and who vouches for them","head":{"title":"The Supply Portal","cast":["subhadra","drona"],"language":"ta"}},
-{"id":"llms-te","name":"LLMs","topic":"How large language models (LLMs) work","head":{"title":"The Next Word","cast":["krishna","arjuna","abhimanyu"],"language":"te"}},
-{"id":"quantization","name":"Quantization","topic":"Quantization of AI models","head":{"title":"The Compact Speech","cast":["shakuni","yudhishthira"]}},
-{"id":"rag-hi","name":"RAG","topic":"RAG, retrieval-augmented generation","head":{"title":"The Five Queries","cast":["draupadi","krishna"],"language":"hi"}},
-{"id":"ai-agents-ta","name":"AI agents","topic":"AI agents","head":{"title":"The Wrong Folder","cast":["krishna","drona"],"language":"ta"}},
-{"id":"apis-te","name":"APIs","topic":"APIs","head":{"title":"The Blank List","cast":["bhishma","drona"],"language":"te"}},
-{"id":"embeddings","name":"Embeddings","topic":"Vector embeddings and search by meaning","head":{"title":"Lift the Files","cast":["balarama","krishna"]}},
-{"id":"sign-in-with-hi","name":"Sign in with…","topic":"OAuth, the “Sign in with Google” button","head":{"title":"The Google Token","cast":["balarama","subhadra"],"language":"hi"}}
+{"id":"docker","name":"Docker","topic":"What is Docker for?","head":{"title":"The Sealed Chest","cast":["abhimanyu","draupadi","krishna"],"language":"en"}},
+{"id":"kubernetes-hi","name":"Kubernetes","topic":"Why do we need Kubernetes?","head":{"title":"The Scroll That Counts","cast":["draupadi","abhimanyu","drona","krishna"],"language":"hi"}},
+{"id":"pki-ta","name":"PKI","topic":"How do I know a website is really who it says it is?","head":{"title":"The Borrowed Seal","cast":["bhishma","draupadi","shakuni","krishna"],"language":"ta"}},
+{"id":"llms","name":"LLMs","topic":"How does an LLM work?","head":{"title":"The Next Word","cast":["drona","abhimanyu","krishna"],"language":"en"}},
+{"id":"quantization-te","name":"Quantization","topic":"How does quantization fit a giant AI model on a phone?","head":{"title":"The Rough Copy","cast":["abhimanyu","drona","krishna"],"language":"te"}},
+{"id":"rag-hi","name":"RAG","topic":"What is RAG for?","head":{"title":"Two Hundred Sacks","cast":["abhimanyu","yudhishthira","shakuni","draupadi","krishna"],"language":"hi"}},
+{"id":"ai-agents-ta","name":"AI agents","topic":"What can an AI agent do that a chatbot can’t?","head":{"title":"Correct and Empty","cast":["abhimanyu","drona","subhadra","krishna"],"language":"ta"}},
+{"id":"apis-te","name":"APIs","topic":"How do two apps talk to each other?","head":{"title":"One Answer a Day","cast":["abhimanyu","draupadi","krishna"],"language":"te"}},
+{"id":"embeddings","name":"Embeddings","topic":"How does search find what I mean, not what I typed?","head":{"title":"Two Names, One Grain","cast":["draupadi","abhimanyu","subhadra","krishna"],"language":"en"}},
+{"id":"sign-in-with-hi","name":"Sign in with…","topic":"Does “Sign in with Google” give an app my password?","head":{"title":"The Key Never Travels","cast":["shakuni","yudhishthira","bhishma","krishna"],"language":"hi"}}
 ]

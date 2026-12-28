@@ -6,7 +6,7 @@ import { draw, POSES } from '../web/engine/rig.js';
 import { Reel } from '../web/engine/stage.js';
 import { above } from '../web/engine/film.js';
 import { repair } from '../web/engine/script.js';
-import { PROPS, ACTS } from '../web/engine/props.js';
+import { PROPS, ACTS, actsIn } from '../web/engine/props.js';
 import { MOODS, poseFor } from '../web/engine/moods.js';
 import { cast, ANGLES, teacherFor } from '../web/casts/mahabharata/cast.js';
 
@@ -229,5 +229,30 @@ test('any script with objects plays: 300 random ones, in every place, with one t
       const still = reel.props.items.filter((o) => o.t0 <= t && o.t1 > t && !o.under);
       assert.equal(new Set(still.map((o) => o.x)).size, still.length, 'two objects in one spot');
     }
+  }
+});
+
+test('what the writer says an object does is understood, or left to the director', () => {
+  assert.deepEqual(actsIn('scroll2 goes into chest2'), [{ id: 'scroll2', kind: 'scroll', act: 'disappear', into: 'chest2' }]);
+  assert.deepEqual(actsIn('the pot and the grain appear').map((a) => a.id), ['pot', 'grain']);
+  assert.equal(actsIn('everybody looks at the pot'), null);
+});
+
+test('no line and no object of a story is lost, and the storyteller waits for the scene', async () => {
+  const { direct } = await import('../web/story.js');
+  const plot = `TITLE: The Small Chest\nANSWER: x\nPLACE: the palace hall\nOPENING: A boy packs.\n\nLINES:\nStoryteller: Too early.\n[scroll appears]\nAbhimanyu to Drona: It will not fit.\n[scroll2 appears]\n[chest2 appears]\n[scroll2 goes into chest2]\nDrona to Abhimanyu: "Now it does."\nStoryteller: The chest is the phone.`;
+  const play = direct(plot, []), acts = play.filter((b) => b.do === 'prop').flatMap((b) => b.acts.map((a) => `${a.id} ${a.act}`));
+  assert.deepEqual(play.filter((b) => b.draft && b.do !== 'narrate').map((b) => b.draft), ['It will not fit.', 'Now it does.', 'The chest is the phone.']);
+  assert.deepEqual(play[0].set.map((o) => o.id), ['scroll']);
+  for (const a of ['scroll2 appear', 'chest2 appear', 'scroll2 disappear']) assert.ok(acts.includes(a), `${a} is missing from: ${acts}`);
+});
+
+test('every film in the library has its script, all its voices, and nothing left over', async () => {
+  const { clipName } = await import('../web/engine/stage.js'), { voiceOf } = await import('../web/casts/mahabharata/cast.js'), dir = new URL('../web/samples/', import.meta.url);
+  const films = JSON.parse(fs.readFileSync(new URL('index.json', dir), 'utf8'));
+  assert.equal(films.length, 10);
+  for (const { id } of films) {
+    const clips = JSON.parse(fs.readFileSync(new URL(`${id}.json`, dir), 'utf8')).filter((b) => b.text).map((b) => clipName(voiceOf(b.who || 'narrator'), b));
+    assert.deepEqual(fs.readdirSync(new URL(`${id}/`, dir)).sort(), [...new Set(clips)].sort(), id);
   }
 });

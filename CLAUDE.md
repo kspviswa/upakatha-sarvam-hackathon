@@ -11,7 +11,7 @@ moves with them. At any point the user can pause and ask a question.
 
 Two layers, and they never mix:
 
-1. **The film.** Written once by 105B in four passes (story, screenplay, dialogue, pictures), then **locked**. Every topic gets its own story, and the story
+1. **The film.** Written once (question, story, direction, pictures), then **locked**. Every question gets its own story, and the story
    directs the camera. Nothing the user asks changes a line of it.
 2. **The pop-up.** Pausing freezes and dims the scene. One of five gurus pops up in front, facing the user, and
    answers live. Resuming closes the pop-up, and the film carries on.
@@ -21,8 +21,9 @@ Two layers, and they never mix:
 ## What the visitor sees
 
 1. **Front page** (`web/index.html`): one quiet screen with the title and two ways in. Below it the form (topic, language, key), the library, and the family. The painted playhouse stands behind it with its lights down.
-2. **Backstage** (`web/making.js`): the film being made. Everything shown is real work as it arrives: three writers' ideas,
-   the editor's choice, the shots, the lines, the illustrations, the recorded voices, the set, and a camera rehearsal. Never fake a step.
+2. **Backstage** (`web/making.js`): the film being made. Everything shown is real work as it arrives: what the question is
+   really after, the writer's plan and lines, the shots, the drawings, the recorded voices, the set, and a camera rehearsal. Every page names
+   the model at work. Never fake a step.
 3. **The theatre** (`web/theatre.js`): we sit in the audience. Three bells, the lights go down, the curtain opens, and the
    camera flies over the heads and through the arch until the film fills the screen. Afterwards it comes back out.
 4. **Titles** (`web/titles.js`): like an evening serial. Dhoom, dhoom, DHOOM for each of the cast, then the crew.
@@ -46,18 +47,19 @@ Two layers, and they never mix:
 | `web/engine/things.js` | Done. Everything that can appear in the cloud, drawn with `Pen`: containers, keys, servers, and a plain box for the rest |
 | `web/engine/board.js` | Done. `sketch()` turns "who does what to what" into drawings. `Board` places and times them. Pure |
 | `web/engine/sky.js` | Done. The cloud, and the storyteller's golden light |
-| `web/engine/props.js` | Done. The story's own objects, on a bench between the people. Drawn so far: pot, fire, scroll, grain, chest. It knows no story: a new object is one entry in `PROPS` |
+| `web/engine/props.js` | Done. The story's own objects, on a bench between the people. Drawn so far: pot, fire, scroll, grain, chest, basket, letter, seal, key, lock, lamp. It knows no story: a new object is one entry in `PROPS` |
 | `web/engine/paint.js`, `web/video.js` | Done. The same film on a canvas, then an MP4, made entirely in the browser (WebCodecs, no dependencies) |
 | `web/library.js`, `web/samples/` | Done. Posters, the ready-made films, and the visitor's own (IndexedDB) |
 | `web/engine/places/kitchen.js`, `camp.js`, `river.js` | Done. Kitchen, war camp, riverbank |
 | `web/main.js`, `making.js`, `theatre.js`, `titles.js`, `score.js` | Done. The whole way from the front page to the end of the film. `?play=name` shows a film saved in `web/samples/` |
-| `web/story.js` | Done. `tell()`: any topic to a script, in four passes, reporting each piece of work |
-| `scripts/stories.mjs` | `npm run stories` writes a script for each of the ten topics to `tmp/stories/`. Or name your own topics |
-| `scripts/film.mjs` | `npm run film -- docker pki` takes scripts from `tmp/stories/`, records the voices, and puts the films in the library |
+| `web/story.js` | Done. `tell()`: any question to a script, reporting each piece of work |
+| `scripts/stories.mjs` | `npm run stories` writes a script for each of the ten topics to `tmp/stories/`. Or name your own. A topic given twice gets two takes. `--keep` redoes only the direction and the drawings |
+| `scripts/film.mjs` | `npm run film -- docker pki` takes scripts from `tmp/stories/`, records the voices, listens to each line (Saaras) and has a wrong one said again by Bulbul v4 Flash, and puts the films in the library. `--in=ta` for another language |
+| `scripts/demo.mjs` | `npm run demo -- "How does an LLM work?"` records the real website, with sound, from typing the question to the end of the film. Saves the recording and the film in `tmp/demo/` |
 | `scripts/videos.mjs` | `npm run videos` makes the MP4s of library films in `videos/`, which is not in the repo. They are uploaded to the GitHub release `films`, and the Download links point there. Run it after `npm run film`. Phones play library films as ordinary videos, from GitHub Pages: after changing the release, run the `Videos` workflow, which copies them there. A visitor's own film is made into an MP4 in their browser |
 | `web/casts/mahabharata/` | Ten characters and a narrator |
 | `web/preview.*` | Pose sheet and guru row. Keep as a test page, and reuse the guru row in the pop-up |
-| `web/sarvam.js` | Done: `decide` and `route` (Prism), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
+| `web/sarvam.js` | Done: `decide` and `route` (Prism), `compose` (GLM 5.3 Flash on Sarvam Token Factory), `write` and `answer` (105B), `translate` (Mayura), `speak` (text to speech). Waits and retries when rate limited |
 | `server/index.mjs` | `npm run dev`: shows `web/` on this computer, and nothing else |
 | `scripts/studio.mjs` | Settings from `.env`, for the scripts only |
 | `web/prompt.js` | Written for the old question-only design |
@@ -170,28 +172,26 @@ name of Sarvam's latest TTS model can't be there: visitors' films use Bulbul v4 
 
 `web/prompt.js` should export two builders, `story()` and `answer()`. Update the tests and `scripts/check.mjs` to match.
 
-**A story takes four passes**, all in `web/story.js`, and Sarvam writes every word. Never hand-write or hand-fix a script:
-if a film is weak, fix the instructions.
-1. **Story** (`sarvam-105b`, which thinks first, about 25 seconds). It works out the teaching first: the problem, how it
-   works, and the catch. Then it writes the scene line by line, in one of two shapes. **Straight:** two of them talk about the
-   technology itself, with no comparisons. **Tale:** they have a job to do, somebody beats them, they invent something better, and
-   that is beaten too, following the real history. After each round the Storyteller names the real idea. Three writers start
-   together, with different shapes, ideas and company, and an editor call picks the one that teaches best. Drafts that run long
-   stay out. This is where a film is won or lost.
-2. **Screenplay** (`sarvam-105b-conversations`, about 4 seconds). The director's notes on every numbered line: step, mood,
-   shot, and a credit for each of the cast. Neutral unless the words themselves show a feeling. `direct()` puts the notes on the
-   writer's lines, so nothing the writer wrote can get lost. Then `repair`.
-3. **Dialogue.** Every line is spoken as the writer wrote it. Only the narrator's opening is written here. Then, for other
-   languages, Mayura translates each line.
+**A story takes four steps**, all in `web/story.js`, and the models write every word. Never hand-write or hand-fix a script:
+if a film is weak, fix the instructions, or run it again and choose.
+1. **Question** (Prism, about 1 second). One of six kinds: how it works, what it is for, why it exists, how two things differ,
+   what goes wrong, should I use it. The kind decides what the story must show.
+2. **Story** (`glm5.3-flash`, 20 to 60 seconds, one call). First a plan: the answer, what the viewer must see, the place, what happens, who
+   is in it and why them. Then every line. People act out one small trouble with things that can be drawn (`PROPS`), and only then does the
+   Storyteller say what each thing stands for. It is told what each character is for. If it comes back empty it is asked again to
+   think less, and after that 105B writes instead.
+3. **Direction** (`sarvam-105b-conversations`, about 3 seconds). Notes on every numbered line: step, mood, shot, and a credit for each of the
+   cast. Neutral unless the words themselves show a feeling. `direct()` puts the notes on the writer's lines, so nothing the writer
+   wrote can get lost. Rows such as `[scroll2 goes into chest]` are read by `actsIn()`. Then `repair`.
+4. **Pictures** (`sarvam-105b-conversations`, about 3 seconds). See The cloud. Three attempts at once, and the one that shows most is used.
 
-4. **Pictures** (`sarvam-105b-conversations`, about 3 seconds, while the dialogue is written). See The cloud. Three attempts at
-   once, and the one that shows most is used.
+For other languages, Mayura then translates each line.
 
 **Never give the thinking model numbers to keep to** (words per line, lines per film): it spends all its
 room counting them, and returns nothing.
 
 **The film must teach.** After it, a stranger can say what problem the technology solves, how, and what the catch is.
-At most one comparison per film, and the technology named by line 9. Never put an example line in an
+The scene is one comparison, carried through, and the Storyteller names the real thing. Never put an example line in an
 instruction: the model copies it into every film.
 
 The title card must make the wait pleasant and honest.
@@ -261,7 +261,7 @@ in the browser. Sound for it comes from an `OfflineAudioContext`.
 9. **Hindi, Tamil and Telugu,** chosen on the form. Done.
 10. **Saved films** in `web/samples/`, with script and audio, playable without a key. Done, and downloadable as MP4.
 11. **"That was slop" button:** saves the topic, script or answer, and language, for product feedback to Sarvam.
-12. **README:** rewrite it for the film. It still describes the old design.
+12. **README:** describes the film and every step. Done.
 
 **Not now:** memory between visits, switching language mid-film, letting users edit scripts.
 

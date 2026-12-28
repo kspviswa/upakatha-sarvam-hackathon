@@ -3,11 +3,12 @@
 // the voices. Lines already recorded are kept. Clips no longer in the script are listed.
 // --again takes the film as it is in the library, has Prism check its feelings, and records every line afresh,
 // for example with a newer voice model.
-// --in=ta makes a second film from one already in the library, translated line by line: npm run film -- pki --in=ta
+// --in=ta makes the film in another language, translated line by line: npm run film -- pki --in=ta
+// Every line is listened to (Saaras). Where a word came out wrong, Bulbul v4 Flash says the line too, and the better one is kept.
 // Without a name: every topic on the front page that has a script.
 import fs from 'node:fs';
 import './studio.mjs';
-import { speak, LANGUAGES as CODES } from '../web/sarvam.js';
+import { speak, setup, FLASH, LANGUAGES as CODES } from '../web/sarvam.js';
 import { inTongue, temper, heated } from '../web/story.js';
 import { voiceOf } from '../web/casts/mahabharata/cast.js';
 import { clipName } from '../web/engine/stage.js';
@@ -36,7 +37,8 @@ if (again && !tongue) await Promise.all(films.filter((t) => fs.existsSync(`${dir
 if (tongue) {
   films = films.map((t) => ({ ...t, first: t.id, id: `${t.id}-${tongue}` }));
   await Promise.all(films.filter((t) => again || !fs.existsSync(`${dir}/${t.id}.json`)).map(async (t) => {
-    const script = read(t.first);
+    const script = fs.existsSync(from(t)) ? JSON.parse(fs.readFileSync(from(t), 'utf8')) : read(t.first);
+    skies(script);
     await calm(script);
     await Promise.all(script.filter((b) => b.text).map(async (b) => { const text = await inTongue(b, tongue, key); b.en = b.text; b.text = text; }));
     script[0] = { ...script[0], language: tongue, made: [...new Set([...(script[0].made || []), 'translate'])], voices: [] };
@@ -58,9 +60,37 @@ const todo = films.flatMap((t) => {
 });
 // a video made before this is out of date
 for (const id of new Set(todo.map((l) => l.film))) if (fs.existsSync(`videos/upakatha-${id}.mp4`)) { fs.rmSync(`videos/upakatha-${id}.mp4`); console.log(`${id}: its video is out of date and was removed. Make and upload it again: npm run videos`); }
+// What the voice really said, and how many words of the line are missing from it
+async function heard(audio, language) {
+  for (let turn = 0; ; turn++) {
+    const form = new FormData();
+    form.append('file', new Blob([audio], { type: 'audio/mpeg' }), 'line.mp3');
+    for (const [k, v] of Object.entries({ model: 'saaras:v4', mode: language === 'en-IN' ? 'transcribe' : 'codemix', language_code: language })) form.append(k, v);
+    const res = await fetch(`${setup.base}/speech-to-text`, { method: 'POST', headers: { 'api-subscription-key': key }, body: form, signal: AbortSignal.timeout(60_000) });
+    if (res.ok) return (await res.json()).transcript || '';
+    if (turn > 4 || ![429, 500, 503].includes(res.status)) throw new Error(`Listening failed: ${res.status}`);
+    await new Promise((r) => setTimeout(r, 1500 * 2 ** turn));
+  }
+}
+const letters = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+const pairs = (s) => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2));
+function wrong(text, said) {
+  const whole = letters(said), left = pairs(whole), mine = pairs(letters(text));
+  const same = mine.filter((p) => { const i = left.indexOf(p); if (i >= 0) left.splice(i, 1); return i >= 0; }).length;
+  const missing = (text.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !whole.includes(w.replace(/(ing|ed|s)$/, '')));
+  return { missing, like: (2 * same) / (mine.length + whole.length || 1) };
+}
+async function record(l) {
+  const language = CODES[tongue || 'en'], one = async (model) => { const take = await speak({ ...l, language, model }, key); return { ...take, ...wrong(l.text, await heard(take.audio, language)) }; };
+  const first = await one(undefined);
+  if (first.by === 'flash' || (!first.missing.length && first.like > 0.85)) return first;
+  const plain = await one(FLASH), better = plain.missing.length < first.missing.length || (plain.missing.length === first.missing.length && plain.like > first.like + 0.05);
+  console.log(`  ${l.film} ${l.who || 'narrator'}: ${first.missing.join(', ') || `${Math.round(first.like * 100)}% alike`} -> ${better ? 'said again by Flash' : 'kept'}`);
+  return better ? plain : first;
+}
 await Promise.all([0, 1, 2, 3].map(async () => {
   for (let l; (l = todo.shift());) {
-    try { const { audio, by } = await speak({ ...l, language: CODES[tongue || 'en'] }, key); fs.writeFileSync(l.file, audio); (spoke[l.film] ??= new Set()).add(by); }
+    try { const { audio, by } = await record(l); fs.writeFileSync(l.file, audio); (spoke[l.film] ??= new Set()).add(by); }
     catch (e) { failed++; console.log('FAIL ', l.file, l.who, e.message); }
   }
 }));

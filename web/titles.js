@@ -86,7 +86,7 @@ export const TITLES_CSS = `
 .titles .named .take{left:27%}.titles .flip.named .take{left:73%}
 .titles .flash{position:absolute;inset:0;background:#FFF1D2;opacity:0}
 .titles .name{position:absolute;left:51%;right:4%;top:50%;transform:translateY(-50%);opacity:0}
-.titles .name h2{font-size:min(10cqw,calc(74cqw / var(--len)))}
+.titles .name h2{font-size:min(10cqw,calc(62cqw / var(--len)))}
 .titles .flip .name{left:4%;right:51%;text-align:right}
 .titles .named .name{opacity:1;transition:opacity .15s}
 .titles .backdrop svg{position:absolute;inset:0;width:100%;height:100%}

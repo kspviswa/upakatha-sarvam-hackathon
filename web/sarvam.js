@@ -1,6 +1,7 @@
-// The only file that talks to Sarvam. Four products:
+// The only file that talks to Sarvam. Five jobs:
 //   decide()     Sarvam Prism  -> a quick choice: how to tell this topic, or which guru should answer
-//   write()      Sarvam 105B   -> stories, screenplays, dialogue and drawings (answer() streams a guru's reply)
+//   compose()    GLM 5.3 Flash -> the story, on Sarvam Token Factory, handed over as it is written
+//   write()      Sarvam 105B   -> the direction and the drawings (answer() streams a guru's reply)
 //   translate()  Mayura        -> one spoken line in Hindi, Tamil or Telugu
 //   speak()      text to speech -> one line of audio
 // It runs in the visitor's browser, and calls Sarvam directly. Every call uses the key it is given:
@@ -11,11 +12,12 @@ export const sleep = (ms, signal) => new Promise((ok, no) => {
   signal?.addEventListener('abort', () => { clearTimeout(t); no(signal.reason); }, { once: true });
 });
 
-const FLASH = 'bulbul:v4-flash';
+export const FLASH = 'bulbul:v4-flash';
 // scripts/studio.mjs changes these for the scripts, from .env. In the browser they stay as they are.
 export const setup = { base: 'https://api.sarvam.ai', act: null }; // act(text, mood): markup for a voice model that can act
 export const MODELS = {
   route: 'sarvam-prism',
+  story: 'glm5.3-flash', // on Sarvam Token Factory
   chat: 'sarvam-105b-conversations', // never spends time on reasoning
   think: 'sarvam-105b',
   translate: 'mayura:v1',
@@ -101,6 +103,21 @@ export async function write(messages, key, { think = false, max = think ? 16000 
   return message.content.trim();
 }
 
+// A long piece of writing, handed over while it is written. The model thinks first: on({ thought, text }) hears how much of each there is.
+export async function compose(messages, key, { max = 40000, effort = 'high', on = () => {}, ...opt } = {}) {
+  const res = await call('/v2/chat/completions', { model: MODELS.story, messages, stream: true, reasoning_effort: effort, max_tokens: max }, key, { timeout: 180_000, ...opt });
+  let text = '', thought = 0, end;
+  for await (const { choices } of sse(res.body)) {
+    const d = choices?.[0]?.delta || {};
+    thought += (d.reasoning_content || d.reasoning || '').length;
+    text += d.content || '';
+    end = choices?.[0]?.finish_reason || end;
+    on({ thought, text });
+  }
+  if (!text.trim()) throw new SarvamError(502, `the model returned nothing (${end})`);
+  return text.trim();
+}
+
 export function parseLine(raw) {
   const s = raw.trim().replace(/^```\w*|```$/g, '').replace(/,$/, '').trim();
   if (!s || s === '[' || s === ']') return null;
@@ -140,7 +157,7 @@ const DELIVERY = {
 };
 
 // Returns { audio, by }: the mp3, and which kind of voice model spoke ('latest' or 'flash').
-export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' }, key, opt) {
+export async function speak({ text, mood = 'neutral', voice, language = 'en-IN', model: wanted = MODELS.voice }, key, opt) {
   const [pace, loudness] = DELIVERY[mood] || DELIVERY.neutral;
   const say = async (model) => {
     const acts = voiceKind(model) === 'latest' && setup.act; // it acts the mood, so it needs no help with loudness
@@ -149,8 +166,8 @@ export async function speak({ text, mood = 'neutral', voice, language = 'en-IN' 
     }, key, opt);
     return { audio: Uint8Array.from(atob((await res.json()).audios[0]), (c) => c.charCodeAt(0)), by: voiceKind(model) };
   };
-  try { return await say(MODELS.voice); } catch (e) {
-    if (e.status !== 422 || MODELS.voice === FLASH) throw e; // 422: this key has no access to the latest model
+  try { return await say(wanted); } catch (e) {
+    if (e.status !== 422 || wanted === FLASH) throw e; // 422: this key has no access to the latest model
     return say(FLASH);
   }
 }

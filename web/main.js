@@ -65,11 +65,12 @@ $('#ask').onsubmit = (e) => { e.preventDefault(); const topic = $('#topic').valu
 // How it works: the few steps from a topic to a film, and who does each. Two of them happen side by side.
 const step = ([title, does, by]) => `<li class="step"><h3>${title}</h3><p>${does}</p>${by ? `<small>${by}</small>` : ''}</li>`, NEXT = '<li class="next" aria-hidden="true"></li>';
 $('#works .flow').innerHTML = [
-  step(['Your topic', 'Anything in tech, in one of four languages']),
-  step(['Story', 'Three drafts, and the best one is kept', `${MODELS.think}, ${MODELS.prism}`]),
-  step(['Screenplay', 'Moods, camera shots and who looks at whom', `${MODELS.chat}, ${MODELS.prism}`]),
-  `<li class="both"><ol>${step(['Translation', 'For Hindi, Tamil and Telugu', MODELS.translate])}${NEXT}${step(['Voices', 'Every character has their own', MODELS.flash])}</ol><ol>${step(['Drawings', 'What appears in the cloud', MODELS.chat])}</ol></li>`,
-  step(['Film', 'Drawn, filmed and set to music', 'Your browser']),
+  step(['Your question', 'Anything in tech, in one of four languages']),
+  step(['Understand', 'What do they really want to know?', MODELS.prism]),
+  step(['Story', 'Plans the answer, then writes every line', MODELS.glm]),
+  step(['Direction', 'Moods and shots. Then every strong feeling is checked', `${MODELS.chat}, then ${MODELS.prism}`]),
+  `<li class="both"><ol>${step(['Translation', 'For Hindi, Tamil and Telugu', MODELS.translate])}${NEXT}${step(['Voices', 'Every character has their own', MODELS.flash])}</ol><ol>${step(['Cloud drawings', 'What Krishna draws as he teaches', MODELS.chat])}</ol></li>`,
+  step(['Film', 'Characters, objects, camera and music, all in code', 'Your browser']),
 ].join(NEXT);
 const works = $('#works');
 $('.how-link').onclick = () => works.showModal();
@@ -181,7 +182,7 @@ async function make(desk, topic, tongue, signal) {
   };
   const on = (e) => {
     if (signal.aborted) return;
-    if (e.event === 'ideas' || e.event === 'draft' || e.event === 'story') desk[e.event](e);
+    if (e.event === 'question' || e.event === 'writing' || e.event === 'story') desk[e.event](e);
     if (e.event === 'screenplay') { ({ open, billing } = e); recording.total = e.beats.filter((b) => ['say', 'tell', 'narrate'].includes(b.do)).length; desk.screenplay(e); desk.job('voices', 'Warming up'); }
     if (e.event === 'line') { desk.line(e); waiting.push(e); record(); }
     if (e.event === 'pictures') sketches = e;
